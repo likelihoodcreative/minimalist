@@ -326,7 +326,9 @@ function drawPhoto(ctx, s, c, x, y, w, h){
   ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
   if (!photo){
     ctx.fillStyle = c.line; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = c.mute; setF(ctx, TEXT, 500, 40); dt(ctx, 'Subí una foto', x + w/2, y + h/2 + 14, 'center');
+    ctx.fillStyle = c.mute; setF(ctx, TEXT, 500, 40);
+    const ml = wrap(ctx, 'Para usar este diseño, primero tenés que subir una foto', Math.min(w*0.8, 900));
+    ml.forEach((l, i) => dt(ctx, l, x + w/2, y + h/2 + 14 + (i - (ml.length - 1)/2)*52, 'center'));
     ctx.restore(); return;
   }
   const src = s.bw ? photoBW : photo;
