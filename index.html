@@ -867,7 +867,7 @@ async function loadFonts(){
   [400,500,700].forEach(w => jobs.push(document.fonts.load(`${w} 100px ${TEXT}`)));
   try { await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]); } catch(e){}
   const ok = document.fonts.check(`500 100px ${DISP}`) && [...document.fonts].some(f => f.family.replace(/"/g,'') === DISP && f.status === 'loaded');
-  el.textContent = ok ? 'Neue Haas Grotesk loaded' : 'Adobe Fonts not loaded on this domain: using Helvetica fallback. Add this domain to kit trb0tce.';
+  el.textContent = ok ? 'Neue Haas Grotesk loaded' : 'Adobe Fonts not loaded: using Helvetica fallback. Check the connection or kit trb0tce.';
   el.classList.toggle('bad', !ok);
   render();
 }
