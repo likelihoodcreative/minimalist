@@ -48,6 +48,12 @@
   .fontstate{font-size:11px;color:var(--mute);margin-top:6px}
   .fontstate.bad{color:#b00}
   .tags{font-size:10px;color:var(--mute)}
+  .lineup{margin:0 0 10px}
+  .lineup .lbl{display:block;font-size:11px;color:var(--mute);margin-bottom:4px}
+  .lrow{display:grid;grid-template-columns:1fr 1fr 28px;gap:6px;margin-bottom:6px}
+  .lrow button{padding:0;border-color:var(--line);color:var(--mute)}
+  button.small{padding:5px 10px;font-size:11px}
+  textarea{overflow:hidden}
   .dt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .hm{display:flex!important;align-items:center;gap:4px;margin:0!important;color:var(--fg)!important;font-size:13px!important}
   .hm select{padding:6px 4px}
@@ -88,8 +94,10 @@
     <p class="hint" id="dtPreview" style="margin:-2px 0 14px"></p>
     <label><span>Venue</span><input type="text" id="f_venue"></label>
     <label><span>Address</span><textarea id="f_address" rows="2"></textarea></label>
-    <label><span>Names / lineup <em>one per line</em></span><textarea id="f_lineup" rows="3"></textarea>
-      <p class="hint">Add a detail after a bar: <code>Anna Roth | Lecture</code></p></label>
+    <div class="lineup"><span class="lbl">Names / lineup</span>
+      <div id="lineupRows"></div>
+      <button id="addRow" class="small">+ Add row</button>
+    </div>
     <label><span>Body text</span><textarea id="f_body" rows="3"></textarea>
       <p class="hint">Wrap words in *asterisks* to set them grey (Bleed index).</p></label>
     <label><span>Contact</span><input type="text" id="f_contact"></label>
@@ -240,6 +248,15 @@ function wrap(ctx, text, maxW){
       if (mw(ctx, test) <= maxW) line = test; else { out.push(line); line = words[i]; }
     }
     out.push(line);
+    // no single word left alone on the last line of a paragraph
+    const n = out.length;
+    if (words.length > 2 && n > 1 && !out[n-1].includes(' ')){
+      const pw = out[n-2].split(' ');
+      if (pw.length > 2){
+        const moved = pw.pop() + ' ' + out[n-1];
+        if (mw(ctx, moved) <= maxW){ out[n-2] = pw.join(' '); out[n-1] = moved; }
+      }
+    }
   }
   return out;
 }
@@ -321,8 +338,9 @@ T.push({
   limits:{title:48, subtitle:40, lineup:3}, photo:false,
   defaults:{scale:100, weight:4, margin:70, offset:0, grid:false, scheme:'light'},
   draw(ctx, d, s, c){
+    if (!d.title && d.subtitle) d = {...d, title:d.subtitle, subtitle:''};
     const M = s.margin, CW = W - 2*M, wt = WEIGHTS[s.weight];
-    const tl = wordLines(up(d.title) || 'TITLE');
+    const tl = wordLines(up(d.title));
     const half = Math.ceil(tl.length/2), ind = tl.length > 1 ? CW*0.36 : 0;
     const indent = i => (i >= half ? ind : 0);
     const size = fitSize(ctx, DISP, wt, tl, i => CW - indent(i), 330*s.scale/100);
@@ -338,7 +356,7 @@ T.push({
       if (d.smallprint){ wrap(ctx, d.smallprint, ind - 60).forEach(l => { dt(ctx, l, M, ny); ny += 36; }); }
       if (s.logo){ drawLogo(ctx, c, M, ny + 10, 70); }
     }
-    y += (tl.length - 1)*lead;
+    y += Math.max(0, tl.length - 1)*lead;
     if (d.subtitle){
       setF(ctx, DISP, wt, size); ctx.fillStyle = c.fg;
       const sl = wordLines(up(d.subtitle));
@@ -381,7 +399,7 @@ T.push({
     const X1 = M + S*1.6;
     ctx.fillStyle = c.fg;
     setF(ctx, DISP, wt, S);
-    const tl = wrap(ctx, up(d.title) || 'TITLE', W*0.42);
+    const tl = (d.title ? wrap(ctx, up(d.title), W*0.42) : []);
     if (d.subtitle) tl.push(...wrap(ctx, up(d.subtitle), W*0.42));
     let y = M + S*CAP + s.offset;
     tl.forEach((l, i) => dt(ctx, l, X1, y + i*L));
@@ -421,7 +439,7 @@ T.push({
   draw(ctx, d, s, c){
     const M = s.margin, wt = WEIGHTS[s.weight], X = cols(M, 12);
     let Ts = Math.round(420*s.scale/100);
-    const title = (d.title || 'Title').replace(/\n/g,' ');
+    const title = (d.title || '').replace(/\n/g,' ');
     const x0 = -Ts*0.03, run = W - x0;
     setF(ctx, DISP, wt, Ts);
     let n = Math.ceil(mw(ctx, title)/run);
@@ -431,7 +449,7 @@ T.push({
     ctx.fillStyle = c.fg;
     for (let i = 0; i < n; i++) dt(ctx, title, x0 - i*run, y0 + i*lead);
     // picture row
-    const top = y0 + (n - 1)*lead + Ts*0.3 + 60;
+    const top = n ? y0 + (n - 1)*lead + Ts*0.3 + 60 : M + s.offset;
     const ix = X[3], iw = X[9] - X[3], ih = Math.min(iw*0.62, H*0.34);
     drawPhoto(ctx, s, c, ix, top, iw, ih);
     if (s.logo) drawLogo(ctx, c, M, top, 56);
@@ -463,6 +481,11 @@ T.push({
       const rows = []; let row = [], rw = 0, sp = mw(ctx, ' ');
       toks.forEach(t => { const tw = mw(ctx, t.w); if (row.length && rw + sp + tw > W - 2*M){ rows.push(row); row = []; rw = 0; } rw += (row.length ? sp : 0) + tw; row.push({...t, tw}); });
       if (row.length) rows.push(row);
+      const L = rows.length;
+      if (L > 1 && rows[L-1].length === 1 && rows[L-2].length > 2){
+        const m = rows[L-2][rows[L-2].length - 1];
+        if (m.tw + sp + rows[L-1][0].tw <= W - 2*M){ rows[L-2].pop(); rows[L-1].unshift(m); }
+      }
       const bl = bs*1.02, by = H - M - (rows.length - 1)*bl;
       rows.forEach((r, i) => { let x = M; r.forEach(t => { ctx.fillStyle = t.g ? c.mute : c.fg; dt(ctx, t.w, x, by + i*bl); x += t.tw + sp; }); });
       if (d.smallprint){ setF(ctx, TEXT, 500, 26); ctx.fillStyle = c.mute; dt(ctx, '( ' + d.smallprint + ' )', M, by - bs*CAP - 30); }
@@ -477,15 +500,16 @@ T.push({
   limits:{title:40, subtitle:60, body:320, lineup:6}, photo:false,
   defaults:{scale:100, weight:4, margin:70, offset:0, grid:false, scheme:'light'},
   draw(ctx, d, s, c){
+    if (!d.title && d.subtitle) d = {...d, title:d.subtitle, subtitle:''};
     const M = s.margin, CW = W - 2*M, wt = WEIGHTS[s.weight];
     const X2 = M + CW*0.32, X3 = M + CW*0.6;
-    const tl = wordLines(up(d.title) || 'TITLE');
+    const tl = wordLines(up(d.title));
     let size = fitSize(ctx, DISP, wt, tl, () => CW, 330*s.scale/100);
     const lead = size*0.84;
     let y = M + size*CAP + s.offset;
     ctx.fillStyle = c.fg;
     tl.forEach((l, i) => dt(ctx, l, M, y + i*lead));
-    y += (tl.length - 1)*lead + size*0.25;
+    y += Math.max(0, tl.length - 1)*lead + size*0.25;
     if (d.subtitle){
       setF(ctx, DISP, 500, 112);
       wrap(ctx, d.subtitle, W - M - X2).forEach(l => { y += 112*1.05; dt(ctx, l, X2, y); });
@@ -544,7 +568,7 @@ T.push({
     setF(ctx, DISP, wt, ts);
     let y = M + 36 + 90 + ts*CAP + s.offset;
     const tw = Math.min(CW*0.66, CW - nw - 80);
-    wrap(ctx, d.title || 'Title', tw).forEach(l => { dt(ctx, l, M, y); y += ts*1.02; });
+    (d.title ? wrap(ctx, d.title, tw) : []).forEach(l => { dt(ctx, l, M, y); y += ts*1.02; });
     if (d.subtitle){ setF(ctx, DISP, 400, ts); wrap(ctx, d.subtitle, tw).forEach(l => { dt(ctx, l, M, y); y += ts*1.02; }); }
     const ry = Math.max(H*0.41, y + 40);
     ctx.fillRect(M, ry, CW, 3);
@@ -590,7 +614,7 @@ T.push({
     if (d.smallprint || d.time) stack.push({t:[d.smallprint, d.time].filter(Boolean).join(' · '), x:X[1], size:80, w:500});
     if (d.subtitle) stack.push({t:d.subtitle, x:X[2], size:80, w:500});
     if (d.venue) stack.push({t:d.venue, x:X[1], size:200*sc, w:wt, fit:W - M - X[1]});
-    stack.push({t:d.title || 'Title', x:M, size:380*sc, w:wt, fit:W - 2*M});
+    if (d.title) stack.push({t:d.title, x:M, size:380*sc, w:wt, fit:W - 2*M});
     if (d.date) stack.push({t:d.date.replace(/\n/g,' '), x:X[1], size:640*sc, w:wt, fit:W - M - X[1]});
     stack.forEach(o => { if (o.fit){ o.size = fitSize(ctx, DISP, o.w, [o.t], () => o.fit, o.size); } });
     let y = H - M + s.offset;
@@ -618,7 +642,7 @@ T.push({
     drawLogo(ctx, c, M, M, 110);
     const tx = M + CW*0.36, ts = Math.round(150*s.scale/100);
     setF(ctx, DISP, wt, ts);
-    const tl = wrap(ctx, d.title || 'Title', W - M - tx);
+    const tl = d.title ? wrap(ctx, d.title, W - M - tx) : [];
     const sub = d.subtitle ? (setF(ctx, DISP, wt, ts*0.5), wrap(ctx, d.subtitle, W - M - tx)) : [];
     const infoY = H*0.3;
     let y = infoY - 80 - sub.length*ts*0.55 - (tl.length - 1)*ts*1.0 + s.offset;
@@ -650,13 +674,13 @@ T.push({
     drawPhoto(ctx, s, c, ph.x, ph.y, ph.w, ph.h);
     ctx.fillStyle = c.fg;
     // date
-    const dl = (d.date || 'Date').split('\n').filter(Boolean);
+    const dl = (d.date || '').split('\n').filter(Boolean);
     const ds = fitSize(ctx, DISP, wt, dl, () => CW*0.75, 320*s.scale/100);
     let y = M + ds*CAP;
     dl.forEach((l, i) => dt(ctx, l, M, y + i*ds*0.9));
     y += (dl.length - 1)*ds*0.9;
     // names
-    const entries = d.lineup.length ? d.lineup : [{name:d.title || 'Name', detail:''}];
+    const entries = d.lineup.length ? d.lineup : (d.title ? [{name:d.title, detail:''}] : []);
     if (d.lineup.length && d.title){ setF(ctx, TEXT, 600, 44); y += 120; dt(ctx, d.title, M, y); }
     const ns0 = Math.round(240*s.scale/100);
     const xs = i => (i % 2 === 0 ? ph.x : M);
@@ -697,7 +721,7 @@ T.push({
     const M = s.margin, wt = WEIGHTS[s.weight];
     const X = [M, W/2, W - M], Y = [1,2,3,4,5].map(k => H*k/6);
     const gut = 40, colW = W/2 - M - gut/2, RX = W/2 + gut/2;
-    const blocks = [up(d.title) || 'TITLE', up(d.subtitle), ...d.lineup.map(r => up([r.detail, r.name].filter(Boolean).join(' por ')))].filter(Boolean);
+    const blocks = [up(d.title), up(d.subtitle), ...d.lineup.map(r => up([r.detail, r.name].filter(Boolean).join(' por ')))].filter(Boolean);
     // one size for all headline blocks
     let size = Math.round(170*s.scale/100);
     for (let k = 0; k < 30; k++){
@@ -708,7 +732,7 @@ T.push({
     const lead = size*0.9;
     ctx.fillStyle = c.fg;
     setF(ctx, DISP, wt, size);
-    wrap(ctx, up(d.title) || 'TITLE', colW).forEach((l, i) => dt(ctx, l, M, M + size*CAP + i*lead + s.offset));
+    (d.title ? wrap(ctx, up(d.title), colW) : []).forEach((l, i) => dt(ctx, l, M, M + size*CAP + i*lead + s.offset));
     if (d.subtitle) wrap(ctx, up(d.subtitle), colW).forEach((l, i) => dt(ctx, l, RX, Y[0] + size*CAP + i*lead + s.offset));
     if (d.lineup.length){
       const ll = d.lineup.flatMap(r => wrap(ctx, up([r.detail, r.name].filter(Boolean).join(' por ')), W - 2*M));
@@ -753,7 +777,7 @@ function parsed(){
   d.date = dateText(); d.time = timeText();
   for (const k of FIELDS) d[k] = (d[k] || '').trim();
   d.bodyRich = d.body; d.body = d.body.replace(/\*/g, '');
-  d.lineup = d.lineup.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [n, ...rest] = l.split('|'); return {name:n.trim(), detail:rest.join('|').trim()}; });
+  d.lineup = d.lineup.split('\n').map(l => { const [n, ...rest] = l.split('|'); return {name:(n || '').trim(), detail:rest.join('|').trim()}; }).filter(r => r.name || r.detail);
   return d;
 }
 function colours(scheme){
@@ -852,11 +876,35 @@ function renderUI(t, s, scheme, d){
 /* ============================================================
    EVENTS
    ============================================================ */
-FIELDS.filter(f => f !== 'date' && f !== 'time').forEach(f => {
+FIELDS.filter(f => !['date','time','lineup'].includes(f)).forEach(f => {
   const el = document.getElementById('f_' + f);
   el.value = state.data[f] || '';
-  el.addEventListener('input', () => { state.data[f] = el.value; save(); render(); });
+  el.addEventListener('input', () => { state.data[f] = el.value; if (el.tagName === 'TEXTAREA') grow(el); save(); render(); });
 });
+// textareas grow to show all their text
+function grow(el){ el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; }
+requestAnimationFrame(() => document.querySelectorAll('aside textarea').forEach(grow));
+window.addEventListener('resize', () => document.querySelectorAll('aside textarea').forEach(grow));
+
+// names / lineup: rows of name + detail
+function getRows(){ return (state.data.lineup || '').split('\n').map(l => { const [n, ...r] = l.split('|'); return {name:(n || '').trim(), detail:r.join('|').trim()}; }); }
+function setRows(rows){ state.data.lineup = rows.map(r => r.name + ' | ' + r.detail).join('\n'); save(); render(); }
+function drawRows(){
+  const box = document.getElementById('lineupRows'); box.innerHTML = '';
+  const rows = getRows();
+  rows.forEach((r, i) => {
+    const row = document.createElement('div'); row.className = 'lrow';
+    const n = document.createElement('input'); n.type = 'text'; n.placeholder = 'Name'; n.value = r.name;
+    const dd = document.createElement('input'); dd.type = 'text'; dd.placeholder = 'Detail'; dd.value = r.detail;
+    const x = document.createElement('button'); x.textContent = '×'; x.title = 'Remove row';
+    const upd = () => { const all = getRows(); all[i] = {name:n.value, detail:dd.value}; setRows(all); };
+    n.oninput = upd; dd.oninput = upd;
+    x.onclick = () => { const all = getRows(); all.splice(i, 1); if (!all.length) all.push({name:'', detail:''}); setRows(all); drawRows(); };
+    row.append(n, dd, x); box.append(row);
+  });
+}
+document.getElementById('addRow').onclick = () => { const all = getRows(); all.push({name:'', detail:''}); setRows(all); drawRows(); document.querySelector('#lineupRows .lrow:last-child input').focus(); };
+drawRows();
 ['scale','weight','offset','zoom','px','py'].forEach(k => {
   document.getElementById('s_' + k).addEventListener('input', e => setS(k, +e.target.value));
 });
