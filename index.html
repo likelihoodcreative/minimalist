@@ -44,7 +44,9 @@
   input[type=range]{width:100%;accent-color:#111}
   .check{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:12px}
   .check input{margin:0}
-  #photoName{font-size:11px;color:var(--mute)}
+  #photoName{font-size:11px;color:var(--mute);margin-top:6px;line-height:1.4}
+  #photoName.bad{color:#b00}
+  #magic.on{background:var(--fg);color:#fff}
   .fontstate{font-size:11px;color:var(--mute);margin-top:6px}
   .fontstate.bad{color:#b00}
   .tags{font-size:10px;color:var(--mute)}
@@ -107,8 +109,9 @@
 
     <h2>Photo</h2>
     <input type="file" id="photo" accept="image/*">
-    <div class="row" style="margin-top:8px"><button id="clearPhoto">Remove photo</button></div>
+    <div class="row" style="margin-top:8px"><button id="magic">Magic fit</button><button id="clearPhoto">Remove photo</button></div>
     <div id="photoName"></div>
+    <p class="hint">Drag the photo on the poster to move it, scroll or pinch to zoom.</p>
 
     <h2>Logo</h2>
     <label class="check"><input type="checkbox" id="logoOn"> Use logo SVG instead of “cora”</label>
@@ -298,7 +301,27 @@ function makeBW(img){
   for (let i = 0; i < p.length; i += 4){ const v = p[i]*.299 + p[i+1]*.587 + p[i+2]*.114; p[i] = p[i+1] = p[i+2] = v; }
   x.putImageData(d, 0, 0); return c;
 }
+let FRAMES = {}, REC_ID = null, STAGE_PHOTO = null, detail = {x:0.5, y:0.5};
+const HAS_FILTER = (() => { const c = document.createElement('canvas').getContext('2d'); c.filter = 'blur(2px)'; return c.filter === 'blur(2px)'; })();
+// largest scale before the photo is enlarged past its own pixels
+function baseScale(w, h){ return Math.max(w/photo.naturalWidth, h/photo.naturalHeight); }
+function maxZoom(r){ if (!photo || !r) return 300; const b = baseScale(r.w, r.h); return Math.max(100, Math.min(300, Math.floor(100/b))); }
+function blurred(ctx, src, sx, sy, sw, sh, x, y, w, h, radius){
+  if (HAS_FILTER){
+    const k = Math.abs(ctx.getTransform().a) || 1;
+    ctx.filter = `blur(${Math.max(0.5, radius*k)}px)`;
+    const pad = radius*2;            // draw past the edges so the blur has no soft border
+    ctx.drawImage(src, sx, sy, sw, sh, x - pad, y - pad, w + pad*2, h + pad*2);
+    ctx.filter = 'none';
+  } else {                           // fallback: scale down and back up
+    const t = document.createElement('canvas');
+    t.width = Math.max(2, Math.round(w/radius)); t.height = Math.max(2, Math.round(h/radius));
+    const tx = t.getContext('2d'); tx.imageSmoothingQuality = 'high'; tx.drawImage(src, sx, sy, sw, sh, 0, 0, t.width, t.height);
+    ctx.imageSmoothingQuality = 'high'; ctx.drawImage(t, x, y, w, h);
+  }
+}
 function drawPhoto(ctx, s, c, x, y, w, h){
+  if (REC_ID) FRAMES[REC_ID] = {x, y, w, h};
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
   if (!photo){
@@ -308,10 +331,30 @@ function drawPhoto(ctx, s, c, x, y, w, h){
   }
   const src = s.bw ? photoBW : photo;
   const iw = photo.naturalWidth, ih = photo.naturalHeight;
-  const base = Math.max(w/iw, h/ih) * (s.zoom/100);
+  if (s.magic){
+    // whole photo on the left (or top), the rest filled with a blurred 3x crop of a detail
+    const cs = Math.min(w/iw, h/ih), cw = iw*cs, ch = ih*cs;
+    let rg = null;
+    if (cw < w - 1) rg = {x:x + cw, y, w:w - cw, h};
+    else if (ch < h - 1) rg = {x, y:y + ch, w, h:h - ch};
+    if (rg){
+      const z = cs*3, sw = Math.min(iw, rg.w/z), sh = Math.min(ih, rg.h/z);
+      const sx = Math.min(Math.max(0, detail.x*iw - sw/2), iw - sw);
+      const sy = Math.min(Math.max(0, detail.y*ih - sh/2), ih - sh);
+      ctx.save(); ctx.beginPath(); ctx.rect(rg.x, rg.y, rg.w, rg.h); ctx.clip();
+      blurred(ctx, src, sx, sy, sw, sh, rg.x, rg.y, rg.w, rg.h, 22);
+      ctx.restore();
+    }
+    ctx.drawImage(src, x, y, cw, ch);
+    if (ctx.canvas === stage) STAGE_PHOTO = {x, y, w, h, dw:cw, dh:ch, magic:true};
+    ctx.restore(); return;
+  }
+  const b0 = Math.max(w/iw, h/ih);
+  const base = b0 <= 1 ? Math.min(b0*(s.zoom/100), 1) : b0;   // never enlarge past the photo's own pixels
   const dw = iw*base, dh = ih*base;
   const dx = x + (w - dw) * (s.px/100), dy = y + (h - dh) * (s.py/100);
   ctx.drawImage(src, dx, dy, dw, dh);
+  if (ctx.canvas === stage) STAGE_PHOTO = {x, y, w, h, dw, dh};
   ctx.restore();
 }
 
@@ -769,7 +812,7 @@ function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch
 
 function tplById(id){ return T.find(t => t.id === id) || T[0]; }
 function settingsFor(t){
-  const base = {zoom:100, px:50, py:50, bw:false, ...t.defaults};
+  const base = {zoom:100, px:50, py:50, bw:false, magic:false, ...t.defaults};
   return {...base, ...(state.settings[t.id] || {}), margin:MARGIN, grid:false};
 }
 function parsed(){
@@ -803,6 +846,9 @@ function check(t, d){
   if (L.body && d.body.length > L.body) over.push('body too long');
   if (L.lineup && d.lineup.length > L.lineup) over.push(`max ${L.lineup} names`);
   if (t.photo && !photo) notes.push('needs a photo');
+  const fr = FRAMES[t.id];
+  if (t.photo && photo && fr && !settingsFor(t).magic && (photo.naturalWidth < fr.w - 1 || photo.naturalHeight < fr.h - 1))
+    over.push(`photo too small, needs ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px or Magic fit`);
   return {ok: !drops.length && !over.length, drops, over, notes};
 }
 
@@ -822,6 +868,7 @@ function paint(ctx, t, d, s, scheme, logo){
 let raf = 0;
 function render(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(doRender); }
 function doRender(){
+  STAGE_PHOTO = null;
   const d = parsed(), t = tplById(state.tpl), s = settingsFor(t);
   const scheme = state.scheme[t.id] || t.defaults.scheme;
   paint(stage.getContext('2d'), t, d, s, scheme, state.logo);
@@ -841,10 +888,13 @@ function renderThumbs(d){
     });
   }
   [...box.children].forEach(el => {
-    const t = tplById(el.dataset.id), r = check(t, d);
+    const t = tplById(el.dataset.id);
     const cv = el.querySelector('canvas'), x = cv.getContext('2d');
     x.setTransform(216/W, 0, 0, 216/W, 0, 0);
+    REC_ID = t.id;
     paint(x, t, d, settingsFor(t), state.scheme[t.id] || t.defaults.scheme, state.logo);
+    REC_ID = null;
+    const r = check(t, d);
     el.classList.toggle('on', t.id === state.tpl);
     el.classList.toggle('off', !r.ok);
     const why = r.ok ? (r.notes.join(', ') || t.tags) : [r.drops.length ? 'no ' + r.drops.join(', ') : '', ...r.over].filter(Boolean).join(' · ');
@@ -869,7 +919,10 @@ function renderUI(t, s, scheme, d){
   set('bw', s.bw);
   set('zoom', s.zoom, s.zoom + '%'); set('px', s.px); set('py', s.py);
   const usesPhoto = t.photo;
-  ['s_zoom','s_px','s_py','s_bw'].forEach(id => document.getElementById(id).disabled = !usesPhoto);
+  document.getElementById('s_zoom').max = maxZoom(FRAMES[t.id]);
+  const mb = document.getElementById('magic'); mb.classList.toggle('on', !!s.magic); mb.disabled = !usesPhoto || !photo; mb.textContent = s.magic ? 'Magic fit: on' : 'Magic fit';
+  ['s_zoom','s_px','s_py'].forEach(id => document.getElementById(id).disabled = !usesPhoto || !!s.magic);
+  document.getElementById('s_bw').disabled = !usesPhoto;
   document.getElementById('logoOn').checked = state.logo;
 }
 
@@ -987,10 +1040,76 @@ DH.forEach(k => {
 document.getElementById('photo').addEventListener('change', e => {
   const f = e.target.files[0]; if (!f) return;
   const img = new Image();
-  img.onload = () => { photo = img; photoBW = makeBW(img); document.getElementById('photoName').textContent = f.name; render(); };
+  img.onload = () => {
+    const msg = document.getElementById('photoName');
+    const t = tplById(state.tpl);
+    // frame to fill: this layout's, or the smallest photo frame if this layout has none
+    const fr = t.photo ? FRAMES[t.id] : T.filter(x => x.photo).map(x => FRAMES[x.id]).filter(Boolean).sort((a, b) => a.w*a.h - b.w*b.h)[0];
+    if (fr && (img.naturalWidth < fr.w - 1 || img.naturalHeight < fr.h - 1)){
+      msg.textContent = `Rejected: ${img.naturalWidth}×${img.naturalHeight} px is too small. This layout needs at least ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px.`;
+      msg.classList.add('bad'); e.target.value = ''; return;
+    }
+    photo = img; photoBW = makeBW(img); detail = findDetail(img);
+    msg.classList.remove('bad'); msg.textContent = `${f.name} · ${img.naturalWidth}×${img.naturalHeight} px`;
+    render();
+  };
   img.src = URL.createObjectURL(f);
 });
-document.getElementById('clearPhoto').onclick = () => { photo = photoBW = null; document.getElementById('photo').value = ''; document.getElementById('photoName').textContent = ''; render(); };
+document.getElementById('clearPhoto').onclick = () => { photo = photoBW = null; document.getElementById('photo').value = ''; const m = document.getElementById('photoName'); m.textContent = ''; m.classList.remove('bad'); render(); };
+document.getElementById('magic').onclick = () => { const t = tplById(state.tpl); setS('magic', !settingsFor(t).magic); };
+
+// most detailed area of the photo: highest edge energy in a sliding window
+function findDetail(img){
+  const S = 160, k = S / Math.max(img.naturalWidth, img.naturalHeight);
+  const w = Math.max(8, Math.round(img.naturalWidth*k)), h = Math.max(8, Math.round(img.naturalHeight*k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, w, h);
+  const p = x.getImageData(0, 0, w, h).data, g = new Float32Array(w*h);
+  for (let i = 0; i < w*h; i++) g[i] = p[i*4]*.299 + p[i*4+1]*.587 + p[i*4+2]*.114;
+  const I = new Float64Array((w+1)*(h+1));
+  for (let yy = 1; yy < h - 1; yy++) for (let xx = 1; xx < w - 1; xx++){
+    const i = yy*w + xx, e = Math.abs(g[i+1] - g[i-1]) + Math.abs(g[i+w] - g[i-w]);
+    I[(yy+1)*(w+1) + xx+1] = e;
+  }
+  for (let yy = 1; yy <= h; yy++) for (let xx = 1; xx <= w; xx++)
+    I[yy*(w+1)+xx] += I[(yy-1)*(w+1)+xx] + I[yy*(w+1)+xx-1] - I[(yy-1)*(w+1)+xx-1];
+  const win = Math.max(4, Math.round(Math.min(w, h)/4));
+  let best = -1, bx = w/2, by = h/2;
+  for (let yy = 0; yy + win <= h; yy += 2) for (let xx = 0; xx + win <= w; xx += 2){
+    const sum = I[(yy+win)*(w+1)+xx+win] - I[yy*(w+1)+xx+win] - I[(yy+win)*(w+1)+xx] + I[yy*(w+1)+xx];
+    if (sum > best){ best = sum; bx = xx + win/2; by = yy + win/2; }
+  }
+  return {x:bx/w, y:by/h};
+}
+
+// drag to move, scroll / pinch to zoom
+function toCanvas(e){ const r = stage.getBoundingClientRect(); return {x:(e.clientX - r.left)*W/r.width, y:(e.clientY - r.top)*H/r.height}; }
+function inPhoto(p){ const r = STAGE_PHOTO; return photo && r && !r.magic && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; }
+let drag = null;
+stage.addEventListener('pointerdown', e => {
+  const p = toCanvas(e); if (!inPhoto(p)) return;
+  const s = settingsFor(tplById(state.tpl));
+  drag = {x:p.x, y:p.y, px:s.px, py:s.py}; stage.setPointerCapture(e.pointerId); stage.style.cursor = 'grabbing';
+});
+stage.addEventListener('pointermove', e => {
+  const p = toCanvas(e);
+  if (!drag){ stage.style.cursor = inPhoto(p) ? 'grab' : ''; return; }
+  const r = STAGE_PHOTO; if (!r) return;
+  const id = state.tpl, cur = state.settings[id] || {};
+  const clamp = v => Math.max(0, Math.min(100, v));
+  state.settings[id] = {...cur,
+    px: r.dw > r.w + 1 ? clamp(drag.px + (p.x - drag.x)/(r.w - r.dw)*100) : (cur.px ?? 50),
+    py: r.dh > r.h + 1 ? clamp(drag.py + (p.y - drag.y)/(r.h - r.dh)*100) : (cur.py ?? 50)};
+  render();
+});
+stage.addEventListener('pointerup', () => { if (drag){ drag = null; stage.style.cursor = 'grab'; save(); } });
+stage.addEventListener('wheel', e => {
+  const p = toCanvas(e); if (!inPhoto(p)) return;
+  e.preventDefault();
+  const s = settingsFor(tplById(state.tpl)), mz = maxZoom(STAGE_PHOTO);
+  const z = Math.max(100, Math.min(mz, Math.round(s.zoom * Math.exp(-e.deltaY*(e.ctrlKey ? 0.01 : 0.002)))));
+  setS('zoom', z);
+}, {passive:false});
 
 document.getElementById('export').onclick = () => {
   const t = tplById(state.tpl);
