@@ -48,9 +48,9 @@
   .fontstate{font-size:11px;color:var(--mute);margin-top:6px}
   .fontstate.bad{color:#b00}
   .tags{font-size:10px;color:var(--mute)}
-  details.datehelp{margin:-2px 0 12px;border:1px solid var(--line);padding:8px 10px;background:#fff}
-  details.datehelp summary{cursor:pointer;font-size:11px;font-weight:700}
-  .dh{margin-top:10px}
+  .dt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .hm{display:flex!important;align-items:center;gap:4px;margin:0!important;color:var(--fg)!important;font-size:13px!important}
+  .hm select{padding:6px 4px}
   select,input[type=date],input[type=time]{width:100%;border:1px solid var(--line);background:#fff;padding:6px 8px;font:inherit;border-radius:0}
 </style>
 </head>
@@ -63,30 +63,29 @@
     <h2>Event info</h2>
     <label><span>Title</span><textarea id="f_title" rows="2"></textarea></label>
     <label><span>Subtitle</span><input type="text" id="f_subtitle"></label>
-    <label><span>Date</span><textarea id="f_date" rows="1"></textarea></label>
-    <label><span>Time</span><input type="text" id="f_time"></label>
-    <details class="datehelp" id="dateHelp">
-      <summary>Fecha y hora en castellano</summary>
-      <div class="dh">
-        <label><span>Desde</span><input type="date" id="dh_from"></label>
-        <label><span>Hasta <em>optional</em></span><input type="date" id="dh_to"></label>
-        <label><span>Formato</span><select id="dh_fmt">
-          <option value="long">25 de agosto</option>
-          <option value="weekday">lunes 25 de agosto</option>
-          <option value="short">25 ago</option>
-          <option value="num">25.08</option>
-        </select></label>
-        <label class="check"><input type="checkbox" id="dh_year"> Incluir año</label>
-        <label><span>Hora</span><input type="time" id="dh_t1"></label>
-        <label><span>Hasta <em>optional</em></span><input type="time" id="dh_t2"></label>
-        <label><span>Formato hora</span><select id="dh_tfmt">
-          <option value="h">19 h</option>
-          <option value="hs">19 hs</option>
-          <option value="clock">19:00</option>
-        </select></label>
-        <p class="hint">Writes into Date and Time. You can still edit them after.</p>
-      </div>
-    </details>
+    <div class="dt">
+      <label><span>Fecha</span><input type="date" id="dh_from"></label>
+      <label><span>Hasta <em>optional</em></span><input type="date" id="dh_to"></label>
+    </div>
+    <div class="dt">
+      <label><span>Formato</span><select id="dh_fmt">
+        <option value="long">25 de agosto</option>
+        <option value="weekday">lunes 25 de agosto</option>
+        <option value="short">25 ago</option>
+        <option value="num">25.08</option>
+      </select></label>
+      <label class="check" style="margin-top:20px"><input type="checkbox" id="dh_year"> Año</label>
+    </div>
+    <div class="dt">
+      <label><span>Hora</span><span class="hm"><select id="dh_h1"></select><b>:</b><select id="dh_m1"></select></span></label>
+      <label><span>Hasta <em>optional</em></span><span class="hm"><select id="dh_h2"></select><b>:</b><select id="dh_m2"></select></span></label>
+    </div>
+    <label><span>Formato hora</span><select id="dh_tfmt">
+      <option value="h">19 h</option>
+      <option value="hs">19 hs</option>
+      <option value="clock">19:00</option>
+    </select></label>
+    <p class="hint" id="dtPreview" style="margin:-2px 0 14px"></p>
     <label><span>Venue</span><input type="text" id="f_venue"></label>
     <label><span>Address</span><textarea id="f_address" rows="2"></textarea></label>
     <label><span>Names / lineup <em>one per line</em></span><textarea id="f_lineup" rows="3"></textarea>
@@ -104,7 +103,7 @@
     <div id="photoName"></div>
 
     <h2>Logo</h2>
-    <label class="check"><input type="checkbox" id="logoOn"> Include logo</label>
+    <label class="check"><input type="checkbox" id="logoOn"> Use logo SVG instead of “cora”</label>
   </aside>
 
   <main>
@@ -177,7 +176,15 @@ function logoFor(color){
 fetch('logo.svg').then(r => r.ok ? r.text() : null).then(t => {
   if (t && t.includes('<svg')) { logoSrc = t.replace(/<\?xml[^>]*>/,''); for (const k in logoImgs) delete logoImgs[k]; render(); }
 }).catch(()=>{});
+// Logo slot: the word "cora" by default, the SVG when the tickbox is on.
+let USE_SVG = false;
 function drawLogo(ctx, c, x, y, h, align='left'){
+  if (!USE_SVG){
+    const size = h*1.15;
+    ctx.save(); ctx.fillStyle = c.fg; setF(ctx, DISP, 600, size);
+    const w = dt(ctx, 'cora', x, y + h, align);
+    ctx.restore(); return w;
+  }
   const img = logoFor(c.fg);
   const w = h * 550/230;
   if (align === 'right') x -= w;
@@ -590,11 +597,11 @@ T.push({
     for (let i = stack.length - 1; i >= 0; i--){
       const o = stack[i];
       setF(ctx, DISP, o.w, o.size); dt(ctx, o.t, o.x, y);
-      if (s.logo && o.t === (d.venue || '') && d.venue) drawLogo(ctx, c, M, y - o.size*CAP, o.size*CAP*0.9);
+      if (o.t === (d.venue || '') && d.venue) drawLogo(ctx, c, M, y - o.size*CAP, o.size*CAP*0.9);
       const nxt = stack[i-1];
       if (nxt) y -= o.size*CAP + Math.max(40, nxt.size*0.24);
     }
-    if (s.logo && !d.venue) drawLogo(ctx, c, W - M, H*0.45, 90, 'right');
+    if (!d.venue) drawLogo(ctx, c, W - M, H*0.45, 90, 'right');
   }
 });
 const colY = [];
@@ -608,8 +615,7 @@ T.push({
   draw(ctx, d, s, c){
     const M = s.margin, CW = W - 2*M, wt = WEIGHTS[s.weight];
     ctx.fillStyle = c.fg;
-    if (s.logo) drawLogo(ctx, c, M, M, 110);
-    else if (d.venue){ setF(ctx, DISP, 500, 96); dt(ctx, d.venue, M, M + 96*CAP); }
+    drawLogo(ctx, c, M, M, 110);
     const tx = M + CW*0.36, ts = Math.round(150*s.scale/100);
     setF(ctx, DISP, wt, ts);
     const tl = wrap(ctx, d.title || 'Title', W - M - tx);
@@ -620,7 +626,7 @@ T.push({
     tl.forEach(l => { dt(ctx, l, tx, y); y += ts; });
     if (sub.length){ setF(ctx, DISP, wt, ts*0.5); ctx.fillStyle = c.mute; y += ts*0.05 - ts*0.45; sub.forEach(l => { dt(ctx, l, tx, y); y += ts*0.55; }); ctx.fillStyle = c.fg; }
     setF(ctx, TEXT, 500, 30);
-    const left = [s.logo ? d.venue : '', lines(d.address).join(', ')].filter(Boolean).join(', ');
+    const left = [d.venue, lines(d.address).join(', ')].filter(Boolean).join(', ');
     if (left) dt(ctx, left, M, infoY);
     const mid = [d.date && d.date.replace(/\n/g,' '), d.time].filter(Boolean).join(', ');
     if (mid) dt(ctx, mid, tx, infoY);
@@ -724,11 +730,12 @@ T.push({
 const KEY = 'minimalist:v1';
 const SAMPLE = {
   title:'Modular Systems', subtitle:'In Urban Culture', date:'25 de agosto', time:'19 h',
-  venue:'Centre for Design', address:'Room 402, Level 2', lineup:'Anna Roth | Lecture',
+  venue:'Centre for Design', address:'Edificio Kavanagh, Florida 1065', lineup:'Anna Roth | Lecture',
   body:'', contact:'', url:'', smallprint:'Free entry'
 };
 let state = { data:{...SAMPLE}, tpl:'modular', settings:{}, scheme:{}, logo:false };
 try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.data) state = {...state, ...saved}; } catch(e){}
+if (!state.data.address || state.data.address === 'Room 402, Level 2') state.data.address = SAMPLE.address;
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
 
 function tplById(id){ return T.find(t => t.id === id) || T[0]; }
@@ -738,6 +745,7 @@ function settingsFor(t){
 }
 function parsed(){
   const d = {...state.data};
+  d.date = dateText(); d.time = timeText();
   for (const k of FIELDS) d[k] = (d[k] || '').trim();
   d.bodyRich = d.body; d.body = d.body.replace(/\*/g, '');
   d.lineup = d.lineup.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [n, ...rest] = l.split('|'); return {name:n.trim(), detail:rest.join('|').trim()}; });
@@ -778,7 +786,8 @@ function paint(ctx, t, d, s, scheme, logo){
   ctx.save();
   ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  t.draw(ctx, d, {...s, logo}, c);
+  USE_SVG = !!logo;
+  t.draw(ctx, d, {...s, logo:true}, c);
   ctx.restore();
 }
 let raf = 0;
@@ -789,6 +798,7 @@ function doRender(){
   paint(stage.getContext('2d'), t, d, s, scheme, state.logo);
   renderThumbs(d);
   renderUI(t, s, scheme, d);
+  document.getElementById('dtPreview').textContent = [d.date, d.time].filter(Boolean).join(' · ');
 }
 function renderThumbs(d){
   const box = document.getElementById('thumbs');
@@ -837,7 +847,7 @@ function renderUI(t, s, scheme, d){
 /* ============================================================
    EVENTS
    ============================================================ */
-FIELDS.forEach(f => {
+FIELDS.filter(f => f !== 'date' && f !== 'time').forEach(f => {
   const el = document.getElementById('f_' + f);
   el.value = state.data[f] || '';
   el.addEventListener('input', () => { state.data[f] = el.value; save(); render(); });
@@ -900,21 +910,23 @@ function fmtTime(t1, t2, f){
   if (!t2) return one(t1) + suf;
   return f === 'clock' ? one(t1) + '–' + one(t2) : one(t1) + ' a ' + one(t2) + suf;
 }
-const DH = ['from','to','fmt','year','t1','t2','tfmt'];
-state.dh = state.dh || {fmt:'long', tfmt:'h'};
+const today = new Date();
+const ISO = x => x.getFullYear() + '-' + pad2(x.getMonth()+1) + '-' + pad2(x.getDate());
+state.dh = {from:ISO(today), to:'', fmt:'long', year:false, h1:'19', m1:'00', h2:'', m2:'00', tfmt:'h', ...(state.dh || {})};
+// fill 24 h selects
+['h1','h2'].forEach(k => { const el = document.getElementById('dh_' + k);
+  if (k === 'h2') el.add(new Option('—', ''));
+  for (let h = 0; h < 24; h++) el.add(new Option(pad2(h), pad2(h))); });
+['m1','m2'].forEach(k => { const el = document.getElementById('dh_' + k);
+  for (let m = 0; m < 60; m += 5) el.add(new Option(pad2(m), pad2(m))); });
+function dateText(){ const g = state.dh; return fmtDate(pd(g.from), pd(g.to), g.fmt, g.year); }
+function timeText(){ const g = state.dh; return fmtTime(g.h1 ? g.h1 + ':' + g.m1 : '', g.h2 ? g.h2 + ':' + g.m2 : '', g.tfmt); }
+const DH = ['from','to','fmt','year','h1','m1','h2','m2','tfmt'];
 DH.forEach(k => {
   const el = document.getElementById('dh_' + k);
-  if (el.type === 'checkbox') el.checked = !!state.dh[k]; else if (state.dh[k] != null) el.value = state.dh[k];
+  if (el.type === 'checkbox') el.checked = !!state.dh[k]; else el.value = state.dh[k] ?? '';
   el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', () => {
     state.dh[k] = el.type === 'checkbox' ? el.checked : el.value;
-    const g = id => document.getElementById('dh_' + id);
-    if (['from','to','fmt','year'].includes(k)){
-      const v = fmtDate(pd(g('from').value), pd(g('to').value), g('fmt').value, g('year').checked);
-      if (v){ document.getElementById('f_date').value = state.data.date = v; }
-    } else {
-      const v = fmtTime(g('t1').value, g('t2').value, g('tfmt').value);
-      if (v){ document.getElementById('f_time').value = state.data.time = v; }
-    }
     save(); render();
   });
 });
