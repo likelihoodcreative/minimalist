@@ -730,16 +730,17 @@ T.push({
 const KEY = 'minimalist:v1';
 const SAMPLE = {
   title:'Brunch en Cora', subtitle:'x Martín Boffa & Josefina Wenner',
-  venue:'Cora Café', address:'Edificio Kavanagh, Florida 1065', lineup:'',
+  venue:'Cora Café', address:'Edificio Kavanagh, Florida 1045', lineup:'',
   body:'Langostinos con palmitos y salsa golf / Gilda de calamar con alcaparras y tartara / Tartar de lomo con papas acanaladas / Empanadas de jamón, cuartirolo y ananá / Quesos y dulces.',
   contact:'', url:'', smallprint:'Vino y champagne por copa'
 };
 const SAMPLE_DH = {from:'2026-11-23', to:'', fmt:'weekday', year:false, h1:'12', m1:'00', h2:'', m2:'00', tfmt:'hs'};
-const DEFAULTS_VERSION = 2;
+const DEFAULTS_VERSION = 3;
 let state = { data:{...SAMPLE}, dh:{...SAMPLE_DH}, tpl:'workshop', settings:{}, scheme:{}, logo:false, dv:DEFAULTS_VERSION };
-try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.data) state = {...state, ...saved}; } catch(e){}
+let savedDv = DEFAULTS_VERSION;
+try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.data){ savedDv = saved.dv; state = {...state, ...saved}; } } catch(e){}
 // new default text replaces older saved sample text once; layout settings are kept
-if (state.dv !== DEFAULTS_VERSION){ state.data = {...SAMPLE}; state.dh = {...SAMPLE_DH}; state.dv = DEFAULTS_VERSION; }
+if (savedDv !== DEFAULTS_VERSION){ state.data = {...SAMPLE}; state.dh = {...SAMPLE_DH}; state.dv = DEFAULTS_VERSION; }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
 
 function tplById(id){ return T.find(t => t.id === id) || T[0]; }
