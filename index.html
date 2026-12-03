@@ -48,6 +48,10 @@
   .fontstate{font-size:11px;color:var(--mute);margin-top:6px}
   .fontstate.bad{color:#b00}
   .tags{font-size:10px;color:var(--mute)}
+  details.datehelp{margin:-2px 0 12px;border:1px solid var(--line);padding:8px 10px;background:#fff}
+  details.datehelp summary{cursor:pointer;font-size:11px;font-weight:700}
+  .dh{margin-top:10px}
+  select,input[type=date],input[type=time]{width:100%;border:1px solid var(--line);background:#fff;padding:6px 8px;font:inherit;border-radius:0}
 </style>
 </head>
 <body>
@@ -61,6 +65,28 @@
     <label><span>Subtitle</span><input type="text" id="f_subtitle"></label>
     <label><span>Date</span><textarea id="f_date" rows="1"></textarea></label>
     <label><span>Time</span><input type="text" id="f_time"></label>
+    <details class="datehelp" id="dateHelp">
+      <summary>Fecha y hora en castellano</summary>
+      <div class="dh">
+        <label><span>Desde</span><input type="date" id="dh_from"></label>
+        <label><span>Hasta <em>optional</em></span><input type="date" id="dh_to"></label>
+        <label><span>Formato</span><select id="dh_fmt">
+          <option value="long">25 de agosto</option>
+          <option value="weekday">lunes 25 de agosto</option>
+          <option value="short">25 ago</option>
+          <option value="num">25.08</option>
+        </select></label>
+        <label class="check"><input type="checkbox" id="dh_year"> Incluir año</label>
+        <label><span>Hora</span><input type="time" id="dh_t1"></label>
+        <label><span>Hasta <em>optional</em></span><input type="time" id="dh_t2"></label>
+        <label><span>Formato hora</span><select id="dh_tfmt">
+          <option value="h">19 h</option>
+          <option value="hs">19 hs</option>
+          <option value="clock">19:00</option>
+        </select></label>
+        <p class="hint">Writes into Date and Time. You can still edit them after.</p>
+      </div>
+    </details>
     <label><span>Venue</span><input type="text" id="f_venue"></label>
     <label><span>Address</span><textarea id="f_address" rows="2"></textarea></label>
     <label><span>Names / lineup <em>one per line</em></span><textarea id="f_lineup" rows="3"></textarea>
@@ -247,7 +273,7 @@ function drawPhoto(ctx, s, c, x, y, w, h){
   ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
   if (!photo){
     ctx.fillStyle = c.line; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = c.mute; setF(ctx, TEXT, 500, 40); dt(ctx, 'Upload a photo', x + w/2, y + h/2 + 14, 'center');
+    ctx.fillStyle = c.mute; setF(ctx, TEXT, 500, 40); dt(ctx, 'Subí una foto', x + w/2, y + h/2 + 14, 'center');
     ctx.restore(); return;
   }
   const src = s.bw ? photoBW : photo;
@@ -661,7 +687,7 @@ T.push({
     const X = [M, W/2, W - M], Y = [1,2,3,4,5].map(k => H*k/6);
     if (s.grid) gridLines(ctx, c, X, Y);
     const pad = 22, colW = W/2 - M - pad*2;
-    const blocks = [up(d.title) || 'TITLE', up(d.subtitle), ...d.lineup.map(r => up([r.detail, r.name].filter(Boolean).join(' by ')))].filter(Boolean);
+    const blocks = [up(d.title) || 'TITLE', up(d.subtitle), ...d.lineup.map(r => up([r.detail, r.name].filter(Boolean).join(' por ')))].filter(Boolean);
     // one size for all headline blocks
     let size = Math.round(170*s.scale/100);
     for (let k = 0; k < 30; k++){
@@ -675,7 +701,7 @@ T.push({
     wrap(ctx, up(d.title) || 'TITLE', colW).forEach((l, i) => dt(ctx, l, M + pad, pad + size*CAP + i*lead + s.offset));
     if (d.subtitle) wrap(ctx, up(d.subtitle), colW).forEach((l, i) => dt(ctx, l, W/2 + pad, Y[0] + pad + size*CAP + i*lead + s.offset));
     if (d.lineup.length){
-      const ll = d.lineup.flatMap(r => wrap(ctx, up([r.detail, r.name].filter(Boolean).join(' by ')), W - 2*M - pad*2));
+      const ll = d.lineup.flatMap(r => wrap(ctx, up([r.detail, r.name].filter(Boolean).join(' por ')), W - 2*M - pad*2));
       ll.forEach((l, i) => dt(ctx, l, M + pad, H - pad - size*0.2 - (ll.length - 1 - i)*lead));
     }
     setF(ctx, DISP, 500, 80);
@@ -693,7 +719,7 @@ T.push({
    ============================================================ */
 const KEY = 'minimalist:v1';
 const SAMPLE = {
-  title:'Modular Systems', subtitle:'In Urban Culture', date:'25 Aug', time:'19:00',
+  title:'Modular Systems', subtitle:'In Urban Culture', date:'25 de agosto', time:'19 h',
   venue:'Centre for Design', address:'Room 402, Level 2', lineup:'Anna Roth | Lecture',
   body:'', contact:'', url:'', smallprint:'Free entry'
 };
@@ -836,6 +862,58 @@ document.addEventListener('keydown', e => {
   if (/INPUT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox') return;
   if (e.key === 'ArrowRight'){ e.preventDefault(); step(1); }
   if (e.key === 'ArrowLeft'){ e.preventDefault(); step(-1); }
+});
+
+/* ---------- Argentine Spanish dates ---------- */
+const MES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const MES_C = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const DIA = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+const pad2 = n => String(n).padStart(2,'0');
+function pd(v){ if (!v) return null; const [y,m,d] = v.split('-').map(Number); return {y, m:m-1, d, wd:new Date(y, m-1, d).getDay()}; }
+function fmtDate(a, b, f, yr){
+  if (!a) return '';
+  if (b && b.y === a.y && b.m === a.m && b.d === a.d) b = null;
+  const sameM = b && b.m === a.m && b.y === a.y, sameY = !b || b.y === a.y;
+  const Y = x => yr ? x : '';
+  if (f === 'num'){
+    const one = (x, withM = true, withY = true) => pad2(x.d) + (withM ? '.' + pad2(x.m+1) : '') + (withY && yr ? '.' + String(x.y).slice(2) : '');
+    if (!b) return one(a);
+    return sameM ? one(a, false, false) + '–' + one(b) : one(a, true, !sameY) + '–' + one(b);
+  }
+  if (f === 'short'){
+    const one = (x, withM = true, withY = true) => x.d + (withM ? ' ' + MES_C[x.m] : '') + (withY && yr ? ' ' + x.y : '');
+    if (!b) return one(a);
+    return sameM ? a.d + '–' + one(b) : one(a, true, !sameY) + '–' + one(b);
+  }
+  const wd = x => f === 'weekday' ? DIA[x.wd] + ' ' : '';
+  const one = (x, withM = true, withY = true) => wd(x) + x.d + (withM ? ' de ' + MES[x.m] : '') + (withY && yr ? ' de ' + x.y : '');
+  if (!b) return one(a);
+  return (sameM ? one(a, false, false) : one(a, true, !sameY)) + ' al ' + one(b);
+}
+function fmtTime(t1, t2, f){
+  if (!t1) return '';
+  const one = t => { const [h, m] = t.split(':').map(Number); return f === 'clock' ? pad2(h) + ':' + pad2(m) : (m ? h + ':' + pad2(m) : String(h)); };
+  const suf = f === 'h' ? ' h' : f === 'hs' ? ' hs' : '';
+  if (!t2) return one(t1) + suf;
+  return f === 'clock' ? one(t1) + '–' + one(t2) : one(t1) + ' a ' + one(t2) + suf;
+}
+const DH = ['from','to','fmt','year','t1','t2','tfmt'];
+state.dh = state.dh || {fmt:'long', tfmt:'h'};
+DH.forEach(k => {
+  const el = document.getElementById('dh_' + k);
+  if (el.type === 'checkbox') el.checked = !!state.dh[k]; else if (state.dh[k] != null) el.value = state.dh[k];
+  el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', () => {
+    state.dh[k] = el.type === 'checkbox' ? el.checked : el.value;
+    const g = id => document.getElementById('dh_' + id);
+    if (['from','to','fmt','year'].includes(k)){
+      const v = fmtDate(pd(g('from').value), pd(g('to').value), g('fmt').value, g('year').checked);
+      if (v){ document.getElementById('f_date').value = state.data.date = v; }
+    } else {
+      const v = fmtTime(g('t1').value, g('t2').value, g('tfmt').value);
+      if (v){ document.getElementById('f_time').value = state.data.time = v; }
+    }
+    save(); render();
+  });
 });
 
 document.getElementById('photo').addEventListener('change', e => {
