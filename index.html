@@ -515,7 +515,7 @@ T.push({
     const dl = (d.date || '').split('\n').filter(Boolean);
     let tlines = (d.time || '').includes('\n') ? d.time.split('\n') : (d.time || '').split(/\s*[–-]\s*/).filter(Boolean);
     if (tlines.length === 2) tlines = [tlines[0] + '–', tlines[1]];
-    const ds = 150;
+    const ds = dl.length ? fitSize(ctx, DISP, 500, dl, () => X3 - M - 60, 150) : 150;
     setF(ctx, DISP, 500, ds);
     const dbot = vy - 66*CAP - 60;
     dl.forEach((l, i) => dt(ctx, l, M, dbot - (dl.length - 1 - i)*ds*0.9));
@@ -729,13 +729,17 @@ T.push({
    ============================================================ */
 const KEY = 'minimalist:v1';
 const SAMPLE = {
-  title:'Modular Systems', subtitle:'In Urban Culture', date:'25 de agosto', time:'19 h',
-  venue:'Centre for Design', address:'Edificio Kavanagh, Florida 1065', lineup:'Anna Roth | Lecture',
-  body:'', contact:'', url:'', smallprint:'Free entry'
+  title:'Brunch en Cora', subtitle:'x Martín Boffa & Josefina Wenner',
+  venue:'Cora Café', address:'Edificio Kavanagh, Florida 1065', lineup:'',
+  body:'Langostinos con palmitos y salsa golf / Gilda de calamar con alcaparras y tartara / Tartar de lomo con papas acanaladas / Empanadas de jamón, cuartirolo y ananá / Quesos y dulces.',
+  contact:'', url:'', smallprint:'Vino y champagne por copa'
 };
-let state = { data:{...SAMPLE}, tpl:'modular', settings:{}, scheme:{}, logo:false };
+const SAMPLE_DH = {from:'2026-11-23', to:'', fmt:'weekday', year:false, h1:'12', m1:'00', h2:'', m2:'00', tfmt:'hs'};
+const DEFAULTS_VERSION = 2;
+let state = { data:{...SAMPLE}, dh:{...SAMPLE_DH}, tpl:'workshop', settings:{}, scheme:{}, logo:false, dv:DEFAULTS_VERSION };
 try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.data) state = {...state, ...saved}; } catch(e){}
-if (!state.data.address || state.data.address === 'Room 402, Level 2') state.data.address = SAMPLE.address;
+// new default text replaces older saved sample text once; layout settings are kept
+if (state.dv !== DEFAULTS_VERSION){ state.data = {...SAMPLE}; state.dh = {...SAMPLE_DH}; state.dv = DEFAULTS_VERSION; }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
 
 function tplById(id){ return T.find(t => t.id === id) || T[0]; }
@@ -912,7 +916,7 @@ function fmtTime(t1, t2, f){
 }
 const today = new Date();
 const ISO = x => x.getFullYear() + '-' + pad2(x.getMonth()+1) + '-' + pad2(x.getDate());
-state.dh = {from:ISO(today), to:'', fmt:'long', year:false, h1:'19', m1:'00', h2:'', m2:'00', tfmt:'h', ...(state.dh || {})};
+state.dh = {...SAMPLE_DH, ...(state.dh || {})};
 // fill 24 h selects
 ['h1','h2'].forEach(k => { const el = document.getElementById('dh_' + k);
   if (k === 'h2') el.add(new Option('—', ''));
