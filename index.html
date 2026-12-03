@@ -132,9 +132,7 @@
     <h2>Adjust <em style="font-style:normal;text-transform:none;letter-spacing:0">(saved per layout)</em></h2>
     <label><span>Headline size <b id="v_scale"></b></span><input type="range" id="s_scale" min="60" max="140" step="1"></label>
     <label><span>Weight <b id="v_weight"></b></span><input type="range" id="s_weight" min="0" max="7" step="1"></label>
-    <label><span>Margin <b id="v_margin"></b></span><input type="range" id="s_margin" min="30" max="220" step="2"></label>
     <label><span>Headline offset <b id="v_offset"></b></span><input type="range" id="s_offset" min="-300" max="300" step="2"></label>
-    <label class="check"><input type="checkbox" id="s_grid"> Show grid</label>
     <h2>Photo</h2>
     <label><span>Zoom <b id="v_zoom"></b></span><input type="range" id="s_zoom" min="100" max="300" step="1"></label>
     <label><span>Horizontal <b id="v_px"></b></span><input type="range" id="s_px" min="0" max="100" step="1"></label>
@@ -151,7 +149,8 @@
 const W = 2160, H = 2700;
 const DISP = 'neue-haas-grotesk-display', TEXT = 'neue-haas-grotesk-text';
 const STACK = ', "Helvetica Neue", Helvetica, Arial, sans-serif';
-const CAP = 0.72;                       // cap height ratio
+let CAP = 0.72;                         // cap height ratio, measured once fonts load
+const MARGIN = 100;                     // one margin, all layouts, all four sides
 const WEIGHTS = [100,200,300,400,500,600,700,900];
 const WEIGHT_NAMES = {100:'15 Ultra Thin',200:'25 Thin',300:'35 Extra Light',400:'45 Light',500:'55 Roman',600:'65 Medium',700:'75 Bold',900:'95 Black'};
 const SCHEMES = {
@@ -207,13 +206,20 @@ function mw(ctx, t){
   if (HAS_LS) ctx.letterSpacing = '0px';
   return ctx.measureText(t).width + ctx._ls * Math.max(0, [...t].length - 1);
 }
+// Optical alignment: left/right edges sit on the ink, not the glyph box.
+// Returns the ink width of the drawn line.
 function dt(ctx, t, x, y, align='left'){
-  const w = mw(ctx, t);
-  if (align === 'right') x -= w; else if (align === 'center') x -= w/2;
+  if (HAS_LS) ctx.letterSpacing = '0px';
+  const m = ctx.measureText(t);
+  const trk = ctx._ls * Math.max(0, [...t].length - 1);
+  const inkL = m.actualBoundingBoxLeft, inkR = m.actualBoundingBoxRight + trk;
+  if (align === 'right') x -= inkR;
+  else if (align === 'center') x -= (m.width + trk)/2;
+  else x += inkL;
   if (HAS_LS) ctx.letterSpacing = ctx._ls + 'px';
   ctx.fillText(t, x, y);
   if (HAS_LS) ctx.letterSpacing = '0px';
-  return w;
+  return inkL + inkR;
 }
 // greedy wrap, keeps typed line breaks
 function wrap(ctx, text, maxW){
@@ -342,13 +348,13 @@ T.push({
       let bs = fitSize(ctx, DISP, wt, right, () => CW*0.6, size);
       if (left.length){ const ls = fitSize(ctx, DISP, wt, left, () => CW*0.38, bs); bs = Math.min(bs, ls); }
       setF(ctx, DISP, wt, bs); ctx.fillStyle = c.fg;
-      const bl = bs*0.86, top = H - M - (n - 1)*bl - bs*0.18;
+      const bl = bs*0.86, top = H - M - (n - 1)*bl;
       left.forEach((l, i) => dt(ctx, l, M, top + i*bl));
       right.forEach((l, i) => dt(ctx, l, W - M, top + i*bl, 'right'));
       const cap = [d.contact, d.url].filter(Boolean);
       if (cap.length){
         setF(ctx, TEXT, 500, 30); ctx.fillStyle = c.mute;
-        const cy = left.length < n ? H - M - bs*0.18 - (cap.length - 1)*36 : top - bs*CAP - 40 - (cap.length - 1)*36;
+        const cy = left.length < n ? H - M - (cap.length - 1)*36 : top - bs*CAP - 40 - (cap.length - 1)*36;
         cap.forEach((l, i) => dt(ctx, l, M, cy + i*36));
       }
     }
@@ -375,7 +381,7 @@ T.push({
     // top right
     const tr = [up(d.date), up(d.time), up(d.url)].filter(Boolean).flatMap(x => x.split('\n')).slice(0,4);
     tr.forEach((l, i) => dt(ctx, l, W - M, y + (i + (d.smallprint ? 1 : 0))*L, 'right'));
-    if (d.smallprint){ setF(ctx, TEXT, 700, Math.round(S*0.36)); dt(ctx, d.smallprint, W - M, M + S*0.36*CAP + 4, 'right'); }
+    if (d.smallprint){ setF(ctx, TEXT, 700, Math.round(S*0.36)); dt(ctx, d.smallprint, W - M, M + S*0.36*CAP, 'right'); }
     // vertical contact
     if (d.contact){
       setF(ctx, DISP, wt, S);
@@ -392,7 +398,7 @@ T.push({
     const bl = wrap(ctx, up(d.venue), W*0.36).slice(0,2);
     const br = lines(up(d.address)).slice(0,2);
     const nb = Math.max(bl.length, br.length);
-    const by = H - M - S*0.2 - (nb - 1)*L;
+    const by = H - M - (nb - 1)*L;
     bl.forEach((l, i) => dt(ctx, l, X1, by + i*L));
     br.forEach((l, i) => dt(ctx, l, W - M, by + i*L, 'right'));
     if (s.logo) drawLogo(ctx, c, W - M, H*0.46, S*0.9, 'right');
@@ -407,7 +413,6 @@ T.push({
   defaults:{scale:100, weight:6, margin:60, offset:0, grid:true, scheme:'light', zoom:100, px:50, py:50},
   draw(ctx, d, s, c){
     const M = s.margin, wt = WEIGHTS[s.weight], X = cols(M, 12);
-    if (s.grid) gridLines(ctx, c, X, [0.34, 0.62].map(f => H*f));
     let Ts = Math.round(420*s.scale/100);
     const title = (d.title || 'Title').replace(/\n/g,' ');
     const x0 = -Ts*0.03, run = W - x0;
@@ -415,7 +420,7 @@ T.push({
     let n = Math.ceil(mw(ctx, title)/run);
     while (n > 3 && Ts > 120){ Ts = Math.floor(Ts*0.9); setF(ctx, DISP, wt, Ts); n = Math.ceil(mw(ctx, title)/run); }
     const lead = Ts*0.84;
-    const y0 = M*0.3 + Ts*0.76 + s.offset;
+    const y0 = M + Ts*CAP + s.offset;
     ctx.fillStyle = c.fg;
     for (let i = 0; i < n; i++) dt(ctx, title, x0 - i*run, y0 + i*lead);
     // picture row
@@ -451,7 +456,7 @@ T.push({
       const rows = []; let row = [], rw = 0, sp = mw(ctx, ' ');
       toks.forEach(t => { const tw = mw(ctx, t.w); if (row.length && rw + sp + tw > W - 2*M){ rows.push(row); row = []; rw = 0; } rw += (row.length ? sp : 0) + tw; row.push({...t, tw}); });
       if (row.length) rows.push(row);
-      const bl = bs*1.02, by = H - M - bs*0.2 - (rows.length - 1)*bl;
+      const bl = bs*1.02, by = H - M - (rows.length - 1)*bl;
       rows.forEach((r, i) => { let x = M; r.forEach(t => { ctx.fillStyle = t.g ? c.mute : c.fg; dt(ctx, t.w, x, by + i*bl); x += t.tw + sp; }); });
       if (d.smallprint){ setF(ctx, TEXT, 500, 26); ctx.fillStyle = c.mute; dt(ctx, '( ' + d.smallprint + ' )', M, by - bs*CAP - 30); }
     } else if (d.smallprint){ setF(ctx, TEXT, 500, 26); ctx.fillStyle = c.mute; dt(ctx, d.smallprint, M, H - M); }
@@ -468,11 +473,11 @@ T.push({
     const M = s.margin, CW = W - 2*M, wt = WEIGHTS[s.weight];
     const X2 = M + CW*0.32, X3 = M + CW*0.6;
     const tl = wordLines(up(d.title) || 'TITLE');
-    let size = fitSize(ctx, DISP, wt, tl, i => CW - (i ? 40 : 0), 330*s.scale/100);
+    let size = fitSize(ctx, DISP, wt, tl, () => CW, 330*s.scale/100);
     const lead = size*0.84;
     let y = M + size*CAP + s.offset;
     ctx.fillStyle = c.fg;
-    tl.forEach((l, i) => dt(ctx, l, M + (i ? size*0.1 : 0), y + i*lead));
+    tl.forEach((l, i) => dt(ctx, l, M, y + i*lead));
     y += (tl.length - 1)*lead + size*0.25;
     if (d.subtitle){
       setF(ctx, DISP, 500, 112);
@@ -559,14 +564,13 @@ T.push({
   defaults:{scale:100, weight:5, margin:60, offset:0, grid:false, scheme:'dark'},
   draw(ctx, d, s, c){
     const M = s.margin, wt = WEIGHTS[s.weight], X = cols(M, 4);
-    if (s.grid){ const ys = []; for (let k = 1; k < 9; k++) ys.push(H*k/9); gridLines(ctx, c, X, ys); }
     ctx.fillStyle = c.fg;
     // listings
     const per = Math.max(1, Math.ceil(d.lineup.length/4));
     const cw = X[1] - X[0] - 30;
     d.lineup.forEach((r, i) => {
       const col = Math.floor(i/per), k = i % per;
-      if (!colY[col] || k === 0) colY[col] = M + 30;
+      if (!colY[col] || k === 0) colY[col] = M + 34*CAP;
       let y = colY[col];
       setF(ctx, TEXT, 700, 34); wrap(ctx, r.name, cw).forEach(l => { dt(ctx, l, X[col] + 4, y); y += 41; });
       if (r.detail){ setF(ctx, TEXT, 500, 34); wrap(ctx, r.detail, cw).forEach(l => { dt(ctx, l, X[col] + 4, y); y += 41; }); }
@@ -582,7 +586,7 @@ T.push({
     stack.push({t:d.title || 'Title', x:M, size:380*sc, w:wt, fit:W - 2*M});
     if (d.date) stack.push({t:d.date.replace(/\n/g,' '), x:X[1], size:640*sc, w:wt, fit:W - M - X[1]});
     stack.forEach(o => { if (o.fit){ o.size = fitSize(ctx, DISP, o.w, [o.t], () => o.fit, o.size); } });
-    let y = H - M - stack[stack.length-1].size*0.02 + s.offset;
+    let y = H - M + s.offset;
     for (let i = stack.length - 1; i >= 0; i--){
       const o = stack[i];
       setF(ctx, DISP, o.w, o.size); dt(ctx, o.t, o.x, y);
@@ -649,9 +653,9 @@ T.push({
     const entries = d.lineup.length ? d.lineup : [{name:d.title || 'Name', detail:''}];
     if (d.lineup.length && d.title){ setF(ctx, TEXT, 600, 44); y += 120; dt(ctx, d.title, M, y); }
     const ns0 = Math.round(240*s.scale/100);
-    const xs = i => (i % 2 === 0 ? W*0.36 : M);
+    const xs = i => (i % 2 === 0 ? ph.x : M);
     const all = entries.flatMap((e, i) => e.name.split(/\s+/).map(w => ({w, i})));
-    const ns = fitSize(ctx, DISP, wt, all.map(a => a.w), k => W - M*0.5 - xs(all[k].i), ns0);
+    const ns = fitSize(ctx, DISP, wt, all.map(a => a.w), k => W - M - xs(all[k].i), ns0);
     y += ns*0.55 + s.offset;
     entries.forEach((e, i) => {
       const ws = e.name.split(/\s+/);
@@ -663,54 +667,54 @@ T.push({
     // address block
     setF(ctx, DISP, 500, 62);
     let ay = ph.y + ph.h + 110;
-    [...lines(d.address).slice(0,2), d.time].filter(Boolean).forEach(l => { dt(ctx, l, W*0.47, ay); ay += 70; });
+    [...lines(d.address).slice(0,2), d.time].filter(Boolean).forEach(l => { dt(ctx, l, ph.x, ay); ay += 70; });
     // footer
     setF(ctx, TEXT, 500, 26);
-    const fy = H - M*0.8;
+    const fy = H - M;                    // last footer baseline
     let fx = M;
-    if (s.logo){ fx += drawLogo(ctx, c, M, fy - 56, 60) + 50; }
-    if (d.venue) dt(ctx, d.venue, fx, fy - 24);
-    if (d.smallprint) dt(ctx, d.smallprint, fx, fy + 10);
-    if (d.contact) dt(ctx, d.contact, W*0.47, fy - 24);
-    if (d.url) dt(ctx, d.url, W*0.7, fy - 24);
+    if (s.logo){ fx += drawLogo(ctx, c, M, fy - 60, 60) + 50; }
+    const two = !!d.smallprint, fy1 = two ? fy - 34 : fy;
+    if (d.venue) dt(ctx, d.venue, fx, fy1);
+    if (d.smallprint) dt(ctx, d.smallprint, fx, fy);
+    if (d.contact) dt(ctx, d.contact, ph.x, fy1);
+    if (d.url) dt(ctx, d.url, W - M, fy1, 'right');
   }
 });
 
 /* 9 — Modular grid */
 T.push({
-  id:'modular', name:'Modular grid', tags:'type only · grid',
+  id:'modular', name:'Modular grid', tags:'type only · cells',
   fields:['title','subtitle','date','time','body','venue','address','lineup','smallprint'],
   limits:{title:40, subtitle:40, body:220, lineup:2}, photo:false,
   defaults:{scale:100, weight:6, margin:40, offset:0, grid:true, scheme:'light'},
   draw(ctx, d, s, c){
     const M = s.margin, wt = WEIGHTS[s.weight];
     const X = [M, W/2, W - M], Y = [1,2,3,4,5].map(k => H*k/6);
-    if (s.grid) gridLines(ctx, c, X, Y);
-    const pad = 22, colW = W/2 - M - pad*2;
+    const gut = 40, colW = W/2 - M - gut/2, RX = W/2 + gut/2;
     const blocks = [up(d.title) || 'TITLE', up(d.subtitle), ...d.lineup.map(r => up([r.detail, r.name].filter(Boolean).join(' por ')))].filter(Boolean);
     // one size for all headline blocks
     let size = Math.round(170*s.scale/100);
     for (let k = 0; k < 30; k++){
       setF(ctx, DISP, wt, size);
-      const ok = blocks.every((b, i) => { const ls = wrap(ctx, b, i > 1 ? W - 2*M - pad*2 : colW); return ls.length <= 3 && ls.every(l => mw(ctx, l) <= (i > 1 ? W - 2*M : colW)); });
+      const ok = blocks.every((b, i) => { const ls = wrap(ctx, b, i > 1 ? W - 2*M : colW); return ls.length <= 3 && ls.every(l => mw(ctx, l) <= (i > 1 ? W - 2*M : colW)); });
       if (ok) break; size = Math.floor(size*0.94);
     }
     const lead = size*0.9;
     ctx.fillStyle = c.fg;
     setF(ctx, DISP, wt, size);
-    wrap(ctx, up(d.title) || 'TITLE', colW).forEach((l, i) => dt(ctx, l, M + pad, pad + size*CAP + i*lead + s.offset));
-    if (d.subtitle) wrap(ctx, up(d.subtitle), colW).forEach((l, i) => dt(ctx, l, W/2 + pad, Y[0] + pad + size*CAP + i*lead + s.offset));
+    wrap(ctx, up(d.title) || 'TITLE', colW).forEach((l, i) => dt(ctx, l, M, M + size*CAP + i*lead + s.offset));
+    if (d.subtitle) wrap(ctx, up(d.subtitle), colW).forEach((l, i) => dt(ctx, l, RX, Y[0] + size*CAP + i*lead + s.offset));
     if (d.lineup.length){
-      const ll = d.lineup.flatMap(r => wrap(ctx, up([r.detail, r.name].filter(Boolean).join(' por ')), W - 2*M - pad*2));
-      ll.forEach((l, i) => dt(ctx, l, M + pad, H - pad - size*0.2 - (ll.length - 1 - i)*lead));
+      const ll = d.lineup.flatMap(r => wrap(ctx, up([r.detail, r.name].filter(Boolean).join(' por ')), W - 2*M));
+      ll.forEach((l, i) => dt(ctx, l, M, H - M - (ll.length - 1 - i)*lead));
     }
     setF(ctx, DISP, 500, 80);
-    [up(d.date), up(d.time)].filter(Boolean).flatMap(x => x.split('\n')).forEach((l, i) => dt(ctx, l, W - M - pad, pad + 80*CAP + i*80*0.95, 'right'));
-    if (d.body){ setF(ctx, TEXT, 500, 52); wrap(ctx, d.body, colW).forEach((l, i) => dt(ctx, l, M + pad, Y[1] + pad + 52 + i*62)); }
+    [up(d.date), up(d.time)].filter(Boolean).flatMap(x => x.split('\n')).forEach((l, i) => dt(ctx, l, W - M, M + 80*CAP + i*80*0.95, 'right'));
+    if (d.body){ setF(ctx, TEXT, 500, 52); wrap(ctx, d.body, colW).forEach((l, i) => dt(ctx, l, M, Y[1] + 52*CAP + i*62)); }
     const vr = [up(d.venue), ...lines(up(d.address)), up(d.smallprint)].filter(Boolean);
     setF(ctx, DISP, 500, 80);
-    vr.forEach((l, i) => dt(ctx, l, W - M - pad, Y[3] + pad + 80*CAP + i*76, 'right'));
-    if (s.logo) drawLogo(ctx, c, W - M - pad, Y[2] + pad, 80, 'right');
+    vr.forEach((l, i) => dt(ctx, l, W - M, Y[3] + 80*CAP + i*76, 'right'));
+    if (s.logo) drawLogo(ctx, c, W - M, Y[2], 80, 'right');
   }
 });
 
@@ -730,7 +734,7 @@ function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch
 function tplById(id){ return T.find(t => t.id === id) || T[0]; }
 function settingsFor(t){
   const base = {zoom:100, px:50, py:50, bw:false, ...t.defaults};
-  return {...base, ...(state.settings[t.id] || {})};
+  return {...base, ...(state.settings[t.id] || {}), margin:MARGIN, grid:false};
 }
 function parsed(){
   const d = {...state.data};
@@ -822,9 +826,8 @@ function renderUI(t, s, scheme, d){
   const set = (id, v, label) => { const el = document.getElementById('s_' + id); if (el.type === 'checkbox') el.checked = !!v; else el.value = v; const o = document.getElementById('v_' + id); if (o) o.textContent = label ?? v; };
   set('scale', s.scale, s.scale + '%');
   set('weight', s.weight, WEIGHT_NAMES[WEIGHTS[s.weight]]);
-  set('margin', s.margin, s.margin + 'px');
   set('offset', s.offset, s.offset + 'px');
-  set('grid', s.grid); set('bw', s.bw);
+  set('bw', s.bw);
   set('zoom', s.zoom, s.zoom + '%'); set('px', s.px); set('py', s.py);
   const usesPhoto = t.photo;
   ['s_zoom','s_px','s_py','s_bw'].forEach(id => document.getElementById(id).disabled = !usesPhoto);
@@ -839,10 +842,10 @@ FIELDS.forEach(f => {
   el.value = state.data[f] || '';
   el.addEventListener('input', () => { state.data[f] = el.value; save(); render(); });
 });
-['scale','weight','margin','offset','zoom','px','py'].forEach(k => {
+['scale','weight','offset','zoom','px','py'].forEach(k => {
   document.getElementById('s_' + k).addEventListener('input', e => setS(k, +e.target.value));
 });
-['grid','bw'].forEach(k => document.getElementById('s_' + k).addEventListener('change', e => setS(k, e.target.checked)));
+['bw'].forEach(k => document.getElementById('s_' + k).addEventListener('change', e => setS(k, e.target.checked)));
 function setS(k, v){ const id = state.tpl; state.settings[id] = {...(state.settings[id] || {}), [k]: v}; save(); render(); }
 document.getElementById('reset').onclick = () => { delete state.settings[state.tpl]; delete state.scheme[state.tpl]; save(); render(); };
 document.querySelectorAll('#schemes button').forEach(b => b.onclick = () => { state.scheme[state.tpl] = b.dataset.s; save(); render(); });
@@ -947,6 +950,8 @@ async function loadFonts(){
   const ok = document.fonts.check(`500 100px ${DISP}`) && [...document.fonts].some(f => f.family.replace(/"/g,'') === DISP && f.status === 'loaded');
   el.textContent = ok ? 'Neue Haas Grotesk loaded' : 'Adobe Fonts not loaded: using Helvetica fallback. Check the connection or kit trb0tce.';
   el.classList.toggle('bad', !ok);
+  const mc = document.createElement('canvas').getContext('2d'); mc.font = `500 1000px ${DISP}${STACK}`;
+  CAP = mc.measureText('H').actualBoundingBoxAscent / 1000 || 0.72;
   render();
 }
 document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => render());
