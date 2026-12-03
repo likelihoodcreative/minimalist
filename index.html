@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minimalist — Poster Maker</title>
+<link rel="stylesheet" href="https://use.typekit.net/trb0tce.css">
+<style>
+  :root{--bg:#f2f1ee;--fg:#111;--mute:#8a8a86;--line:#d9d8d3;--panel:#fafaf8}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+    font-family:neue-haas-grotesk-text,Helvetica,Arial,sans-serif;font-size:13px}
+  .app{display:grid;grid-template-columns:320px 1fr 300px;height:100vh}
+  aside{overflow:auto;padding:20px;background:var(--panel)}
+  aside.left{border-right:1px solid var(--line)}
+  aside.right{border-left:1px solid var(--line)}
+  h1{font-family:neue-haas-grotesk-display,Helvetica,Arial,sans-serif;font-weight:600;font-size:22px;letter-spacing:-.01em;margin:0 0 4px}
+  h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:22px 0 10px;color:var(--mute)}
+  label{display:block;margin:0 0 10px}
+  label span{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-bottom:4px}
+  input[type=text],textarea{width:100%;border:1px solid var(--line);background:#fff;padding:7px 8px;font:inherit;border-radius:0;color:var(--fg)}
+  textarea{resize:vertical;min-height:34px}
+  input[type=text]:focus,textarea:focus{outline:none;border-color:var(--fg)}
+  .hint{font-size:11px;color:var(--mute);line-height:1.4;margin:4px 0 0}
+  main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:14px;min-width:0}
+  #stage{max-height:calc(100vh - 110px);max-width:100%;aspect-ratio:2160/2700;box-shadow:0 1px 0 var(--line),0 10px 40px rgba(0,0,0,.08)}
+  .nav{display:flex;gap:10px;align-items:center}
+  button{font:inherit;border:1px solid var(--fg);background:transparent;color:var(--fg);padding:7px 12px;cursor:pointer}
+  button.primary{background:var(--fg);color:#fff}
+  button:disabled{opacity:.3;cursor:default}
+  #tname{min-width:200px;text-align:center;font-weight:700}
+  .thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .thumb{cursor:pointer;position:relative}
+  .thumb canvas{width:100%;display:block;border:1px solid var(--line)}
+  .thumb.on canvas{outline:2px solid var(--fg);outline-offset:1px}
+  .thumb.off{opacity:.35}
+  .thumb small{display:block;font-size:10px;margin-top:3px;line-height:1.25}
+  .thumb small b{display:block}
+  .warn{font-size:11px;line-height:1.4;padding:8px;border:1px solid var(--fg);margin:10px 0 0}
+  .warn:empty{display:none}
+  .row{display:flex;gap:6px}
+  .row button{flex:1;padding:7px 4px;font-size:11px}
+  .row button.on{background:var(--fg);color:#fff}
+  input[type=range]{width:100%;accent-color:#111}
+  .check{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:12px}
+  .check input{margin:0}
+  #photoName{font-size:11px;color:var(--mute)}
+  .fontstate{font-size:11px;color:var(--mute);margin-top:6px}
+  .fontstate.bad{color:#b00}
+  .tags{font-size:10px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="left">
+    <h1>Minimalist</h1>
+    <div class="fontstate" id="fontState">Loading fonts…</div>
+
+    <h2>Event info</h2>
+    <label><span>Title</span><textarea id="f_title" rows="2"></textarea></label>
+    <label><span>Subtitle</span><input type="text" id="f_subtitle"></label>
+    <label><span>Date</span><textarea id="f_date" rows="1"></textarea></label>
+    <label><span>Time</span><input type="text" id="f_time"></label>
+    <label><span>Venue</span><input type="text" id="f_venue"></label>
+    <label><span>Address</span><textarea id="f_address" rows="2"></textarea></label>
+    <label><span>Names / lineup <em>one per line</em></span><textarea id="f_lineup" rows="3"></textarea>
+      <p class="hint">Add a detail after a bar: <code>Anna Roth | Lecture</code></p></label>
+    <label><span>Body text</span><textarea id="f_body" rows="3"></textarea>
+      <p class="hint">Wrap words in *asterisks* to set them grey (Bleed index).</p></label>
+    <label><span>Contact</span><input type="text" id="f_contact"></label>
+    <label><span>URL</span><input type="text" id="f_url"></label>
+    <label><span>Small print</span><input type="text" id="f_smallprint"></label>
+    <p class="hint">Line breaks you type in Title, Date and Address are kept.</p>
+
+    <h2>Photo</h2>
+    <input type="file" id="photo" accept="image/*">
+    <div class="row" style="margin-top:8px"><button id="clearPhoto">Remove photo</button></div>
+    <div id="photoName"></div>
+
+    <h2>Logo</h2>
+    <label class="check"><input type="checkbox" id="logoOn"> Include logo</label>
+  </aside>
+
+  <main>
+    <canvas id="stage" width="2160" height="2700"></canvas>
+    <div class="nav">
+      <button id="prev" title="Previous layout (←)">←</button>
+      <div id="tname"></div>
+      <button id="next" title="Next layout (→)">→</button>
+      <button class="primary" id="export">Export JPG</button>
+    </div>
+  </main>
+
+  <aside class="right">
+    <h2 style="margin-top:0">Layouts</h2>
+    <div class="thumbs" id="thumbs"></div>
+    <div class="warn" id="warn"></div>
+
+    <h2>Colour</h2>
+    <div class="row" id="schemes">
+      <button data-s="light">Black / off-white</button>
+      <button data-s="dark">White / black</button>
+      <button data-s="grey">Black / grey</button>
+    </div>
+
+    <h2>Adjust <em style="font-style:normal;text-transform:none;letter-spacing:0">(saved per layout)</em></h2>
+    <label><span>Headline size <b id="v_scale"></b></span><input type="range" id="s_scale" min="60" max="140" step="1"></label>
+    <label><span>Weight <b id="v_weight"></b></span><input type="range" id="s_weight" min="0" max="7" step="1"></label>
+    <label><span>Margin <b id="v_margin"></b></span><input type="range" id="s_margin" min="30" max="220" step="2"></label>
+    <label><span>Headline offset <b id="v_offset"></b></span><input type="range" id="s_offset" min="-300" max="300" step="2"></label>
+    <label class="check"><input type="checkbox" id="s_grid"> Show grid</label>
+    <h2>Photo</h2>
+    <label><span>Zoom <b id="v_zoom"></b></span><input type="range" id="s_zoom" min="100" max="300" step="1"></label>
+    <label><span>Horizontal <b id="v_px"></b></span><input type="range" id="s_px" min="0" max="100" step="1"></label>
+    <label><span>Vertical <b id="v_py"></b></span><input type="range" id="s_py" min="0" max="100" step="1"></label>
+    <label class="check"><input type="checkbox" id="s_bw"> Black and white</label>
+    <div class="row" style="margin-top:14px"><button id="reset">Reset layout</button></div>
+  </aside>
+</div>
+
+<script>
+/* ============================================================
+   Minimalist poster maker. Canvas 2160 x 2700, JPG export.
+   ============================================================ */
+const W = 2160, H = 2700;
+const DISP = 'neue-haas-grotesk-display', TEXT = 'neue-haas-grotesk-text';
+const STACK = ', "Helvetica Neue", Helvetica, Arial, sans-serif';
+const CAP = 0.72;                       // cap height ratio
+const WEIGHTS = [100,200,300,400,500,600,700,900];
+const WEIGHT_NAMES = {100:'15 Ultra Thin',200:'25 Thin',300:'35 Extra Light',400:'45 Light',500:'55 Roman',600:'65 Medium',700:'75 Bold',900:'95 Black'};
+const SCHEMES = {
+  light:{bg:'#f2f1ee', fg:'#111111'},
+  dark: {bg:'#0f0f0f', fg:'#f2f1ee'},
+  grey: {bg:'#d6d5d1', fg:'#111111'}
+};
+const FIELDS = ['title','subtitle','date','time','venue','address','lineup','body','contact','url','smallprint'];
+const LABELS = {title:'title',subtitle:'subtitle',date:'date',time:'time',venue:'venue',address:'address',lineup:'names/lineup',body:'body text',contact:'contact',url:'URL',smallprint:'small print'};
+
+/* ---------- logo ---------- */
+const LOGO_FALLBACK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 230"><path d="M.72,5.95h21.87v196.84h83.84v21.26H.72V5.95Z"/><path d="M212.5,177.31c0,27.62-21.6,48.96-48.57,48.96s-49.22-21.990-49.22-49.35,22.25-49.23,48.96-49.23S212.5,148.64,212.5,177.31ZM132.77,177.31c0,19.11,14.41,31.81,31.03,31.81s30.640-14,30.64-31.94-12.96-32.34-30.9-32.34C146.65,144.84,132.77,157.93,132.77,177.31Z"/><path d="M320.12,176.26c0,12.7-1.83,23.31-11.25,34.44-9.17,10.73-20.56,15.71-35.48,15.71-31.29,0-50.93-23.18-50.93-49.89s20.68-48.7,50.4-48.7c18.59,0,30.51,6.55,40.59,17.55l-12.57,12.43c-7.99-8.38-16.76-12.83-27.890-12.83-18.85,0-32.47,14.4-32.47,31.82s14.8,32.46,33.65,32.46c12.44,0,20.69-5.1,25.79-15.97h-27.23v-17.02H320.12Z"/><path d="M549.28,115c0,64.09-50.12,114.52-114.820,114.52s-115.13-52.55-115.13-113.61c0-65,50.43-115.43,113.3-115.43C498.85.48,549.28,50,549.28,115ZM342.11,115.910c0,53.77,42.53,92.34,91.74,92.34s92.65-38.88,92.650-93.55-44.35-92.95-92.65-92.95S342.11,60.02,342.11,115.910Z"/></svg>`;
+let logoSrc = LOGO_FALLBACK;
+const logoImgs = {};                    // colour -> Image
+function logoFor(color){
+  if (logoImgs[color]) return logoImgs[color];
+  const svg = logoSrc.replace(/<svg\b/, `<svg fill="${color}"`).replace(/style="fill:none;?"/g,'fill="none"');
+  const img = new Image();
+  img.onload = () => render();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  logoImgs[color] = img;
+  return img;
+}
+fetch('logo.svg').then(r => r.ok ? r.text() : null).then(t => {
+  if (t && t.includes('<svg')) { logoSrc = t.replace(/<\?xml[^>]*>/,''); for (const k in logoImgs) delete logoImgs[k]; render(); }
+}).catch(()=>{});
+function drawLogo(ctx, c, x, y, h, align='left'){
+  const img = logoFor(c.fg);
+  const w = h * 550/230;
+  if (align === 'right') x -= w;
+  if (img.complete && img.naturalWidth) ctx.drawImage(img, x, y, w, h);
+  return w;
+}
+
+/* ---------- type helpers ---------- */
+const HAS_LS = 'letterSpacing' in CanvasRenderingContext2D.prototype;
+// Tracking is set by the font and size, not by the user.
+function trackFor(fam, size){
+  if (fam === DISP){
+    if (size >= 300) return -0.022*size;
+    if (size >= 160) return -0.016*size;
+    if (size >= 80)  return -0.008*size;
+    return 0;
+  }
+  return size < 40 ? 0.01*size : 0;
+}
+function setF(ctx, fam, wt, size){
+  ctx.font = `${wt} ${size}px ${fam}${STACK}`;
+  ctx._ls = HAS_LS ? trackFor(fam, size) : 0;
+  ctx._size = size;
+}
+function mw(ctx, t){
+  if (HAS_LS) ctx.letterSpacing = '0px';
+  return ctx.measureText(t).width + ctx._ls * Math.max(0, [...t].length - 1);
+}
+function dt(ctx, t, x, y, align='left'){
+  const w = mw(ctx, t);
+  if (align === 'right') x -= w; else if (align === 'center') x -= w/2;
+  if (HAS_LS) ctx.letterSpacing = ctx._ls + 'px';
+  ctx.fillText(t, x, y);
+  if (HAS_LS) ctx.letterSpacing = '0px';
+  return w;
+}
+// greedy wrap, keeps typed line breaks
+function wrap(ctx, text, maxW){
+  const out = [];
+  for (const para of String(text).split('\n')){
+    const words = para.split(/\s+/).filter(Boolean);
+    if (!words.length){ out.push(''); continue; }
+    let line = words[0];
+    for (let i = 1; i < words.length; i++){
+      const test = line + ' ' + words[i];
+      if (mw(ctx, test) <= maxW) line = test; else { out.push(line); line = words[i]; }
+    }
+    out.push(line);
+  }
+  return out;
+}
+// split into display lines: typed breaks win, else one word per line (short words stick to the next)
+function wordLines(text){
+  if (text.includes('\n')) return text.split('\n').map(s => s.trim()).filter(Boolean);
+  const words = text.split(/\s+/).filter(Boolean), out = [];
+  let carry = '';
+  for (const w of words){
+    if (w.length <= 2 && !/\d/.test(w)) { carry = carry ? carry + ' ' + w : w; continue; }
+    out.push(carry ? carry + ' ' + w : w); carry = '';
+  }
+  if (carry) { if (out.length) out[out.length-1] += ' ' + carry; else out.push(carry); }
+  return out;
+}
+// largest size (<= max) so every line fits its available width
+function fitSize(ctx, fam, wt, lines, widthFor, max){
+  let size = max;
+  for (let k = 0; k < 4; k++){
+    setF(ctx, fam, wt, size);
+    let ratio = 1;
+    lines.forEach((l, i) => { const w = mw(ctx, l); const a = widthFor(i); if (w > a) ratio = Math.min(ratio, a / w); });
+    if (ratio >= 0.999) break;
+    size = Math.floor(size * ratio);
+  }
+  setF(ctx, fam, wt, size);
+  return size;
+}
+const up = s => (s || '').toUpperCase();
+const lines = s => (s || '').split(/\n|,\s*/).map(x => x.trim()).filter(Boolean);
+
+/* ---------- photo ---------- */
+let photo = null, photoBW = null;
+function makeBW(img){
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (let i = 0; i < p.length; i += 4){ const v = p[i]*.299 + p[i+1]*.587 + p[i+2]*.114; p[i] = p[i+1] = p[i+2] = v; }
+  x.putImageData(d, 0, 0); return c;
+}
+function drawPhoto(ctx, s, c, x, y, w, h){
+  ctx.save();
+  ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  if (!photo){
+    ctx.fillStyle = c.line; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = c.mute; setF(ctx, TEXT, 500, 40); dt(ctx, 'Upload a photo', x + w/2, y + h/2 + 14, 'center');
+    ctx.restore(); return;
+  }
+  const src = s.bw ? photoBW : photo;
+  const iw = photo.naturalWidth, ih = photo.naturalHeight;
+  const base = Math.max(w/iw, h/ih) * (s.zoom/100);
+  const dw = iw*base, dh = ih*base;
+  const dx = x + (w - dw) * (s.px/100), dy = y + (h - dh) * (s.py/100);
+  ctx.drawImage(src, dx, dy, dw, dh);
+  ctx.restore();
+}
+
+/* ---------- grid ---------- */
+function gridLines(ctx, c, xs, ys){
+  ctx.save(); ctx.strokeStyle = c.line; ctx.lineWidth = 3;
+  ctx.beginPath();
+  xs.forEach(x => { ctx.moveTo(x, 0); ctx.lineTo(x, H); });
+  ys.forEach(y => { ctx.moveTo(0, y); ctx.lineTo(W, y); });
+  ctx.stroke(); ctx.restore();
+}
+function cols(M, n){ const cw = (W - 2*M)/n; return Array.from({length:n+1}, (_, i) => M + i*cw); }
+
+/* ============================================================
+   TEMPLATES
+   fields: what the layout can show. limits: max chars / rows.
+   ============================================================ */
+const T = [];
+
+/* 1 — Stack */
+T.push({
+  id:'stack', name:'Stack', tags:'type only',
+  fields:['title','subtitle','date','time','venue','address','lineup','contact','url','smallprint'],
+  limits:{title:48, subtitle:40, lineup:3}, photo:false,
+  defaults:{scale:100, weight:4, margin:70, offset:0, grid:false, scheme:'light'},
+  draw(ctx, d, s, c){
+    const M = s.margin, CW = W - 2*M, wt = WEIGHTS[s.weight];
+    const tl = wordLines(up(d.title) || 'TITLE');
+    const half = Math.ceil(tl.length/2), ind = tl.length > 1 ? CW*0.36 : 0;
+    const indent = i => (i >= half ? ind : 0);
+    const size = fitSize(ctx, DISP, wt, tl, i => CW - indent(i), 330*s.scale/100);
+    const lead = size*0.86;
+    let y = M + size*CAP + s.offset;
+    ctx.fillStyle = c.fg;
+    tl.forEach((l, i) => { dt(ctx, l, M + indent(i), y + i*lead); });
+    // side note in the empty left area beside the indented lines
+    let noteY = y + half*lead - size*CAP + 10;
+    if (ind){
+      setF(ctx, TEXT, 500, 30); ctx.fillStyle = c.mute;
+      let ny = noteY + 26;
+      if (d.smallprint){ wrap(ctx, d.smallprint, ind - 60).forEach(l => { dt(ctx, l, M, ny); ny += 36; }); }
+      if (s.logo){ drawLogo(ctx, c, M, ny + 10, 70); }
+    }
+    y += (tl.length - 1)*lead;
+    if (d.subtitle){
+      setF(ctx, DISP, wt, size); ctx.fillStyle = c.fg;
+      const sl = wordLines(up(d.subtitle));
+      const ss = fitSize(ctx, DISP, wt, sl, () => CW, size);
+      y += size*0.5 + ss*0.86;
+      sl.forEach((l, i) => dt(ctx, l, M, y + i*ss*0.86));
+    }
+    // bottom block
+    const left = [d.date, d.time].filter(Boolean).flatMap(x => x.split('\n'));
+    const right = [up(d.venue), ...lines(up(d.address)).slice(0,1), ...d.lineup.map(r => up(r.name))].filter(Boolean).slice(0,4);
+    const n = Math.max(left.length, right.length);
+    if (n){
+      setF(ctx, DISP, wt, size);
+      let bs = fitSize(ctx, DISP, wt, right, () => CW*0.6, size);
+      if (left.length){ const ls = fitSize(ctx, DISP, wt, left, () => CW*0.38, bs); bs = Math.min(bs, ls); }
+      setF(ctx, DISP, wt, bs); ctx.fillStyle = c.fg;
+      const bl = bs*0.86, top = H - M - (n - 1)*bl - bs*0.18;
+      left.forEach((l, i) => dt(ctx, l, M, top + i*bl));
+      right.forEach((l, i) => dt(ctx, l, W - M, top + i*bl, 'right'));
+      const cap = [d.contact, d.url].filter(Boolean);
+      if (cap.length){
+        setF(ctx, TEXT, 500, 30); ctx.fillStyle = c.mute;
+        const cy = left.length < n ? H - M - bs*0.18 - (cap.length - 1)*36 : top - bs*CAP - 40 - (cap.length - 1)*36;
+        cap.forEach((l, i) => dt(ctx, l, M, cy + i*36));
+      }
+    }
+    if (s.logo && !ind){ drawLogo(ctx, c, W - M, M, 70, 'right'); }
+  }
+});
+
+/* 2 — Corners */
+T.push({
+  id:'corners', name:'Corners', tags:'type only',
+  fields:['title','subtitle','date','time','venue','address','contact','url','smallprint','body'],
+  limits:{title:36, subtitle:30, body:140}, photo:false,
+  defaults:{scale:100, weight:5, margin:60, offset:0, grid:false, scheme:'light'},
+  draw(ctx, d, s, c){
+    const M = s.margin, wt = WEIGHTS[s.weight];
+    const S = Math.round(88*s.scale/100), L = S*0.92;
+    const X1 = M + S*1.6;
+    ctx.fillStyle = c.fg;
+    setF(ctx, DISP, wt, S);
+    const tl = wrap(ctx, up(d.title) || 'TITLE', W*0.42);
+    if (d.subtitle) tl.push(...wrap(ctx, up(d.subtitle), W*0.42));
+    let y = M + S*CAP + s.offset;
+    tl.forEach((l, i) => dt(ctx, l, X1, y + i*L));
+    // top right
+    const tr = [up(d.date), up(d.time), up(d.url)].filter(Boolean).flatMap(x => x.split('\n')).slice(0,4);
+    tr.forEach((l, i) => dt(ctx, l, W - M, y + (i + (d.smallprint ? 1 : 0))*L, 'right'));
+    if (d.smallprint){ setF(ctx, TEXT, 700, Math.round(S*0.36)); dt(ctx, d.smallprint, W - M, M + S*0.36*CAP + 4, 'right'); }
+    // vertical contact
+    if (d.contact){
+      setF(ctx, DISP, wt, S);
+      ctx.save(); ctx.translate(M + S*CAP, H - M - L*2.4); ctx.rotate(-Math.PI/2);
+      dt(ctx, up(d.contact), 0, 0); ctx.restore();
+    }
+    // tiny body note
+    if (d.body){
+      setF(ctx, TEXT, 700, 26);
+      wrap(ctx, d.body, W*0.34).forEach((l, i) => dt(ctx, l, X1, H*0.3 + i*34));
+    }
+    // bottom row
+    setF(ctx, DISP, wt, S);
+    const bl = wrap(ctx, up(d.venue), W*0.36).slice(0,2);
+    const br = lines(up(d.address)).slice(0,2);
+    const nb = Math.max(bl.length, br.length);
+    const by = H - M - S*0.2 - (nb - 1)*L;
+    bl.forEach((l, i) => dt(ctx, l, X1, by + i*L));
+    br.forEach((l, i) => dt(ctx, l, W - M, by + i*L, 'right'));
+    if (s.logo) drawLogo(ctx, c, W - M, H*0.46, S*0.9, 'right');
+  }
+});
+
+/* 3 — Bleed index */
+T.push({
+  id:'bleed', name:'Bleed index', tags:'1 photo · long title',
+  fields:['title','subtitle','date','time','venue','address','body','smallprint'],
+  limits:{title:80, subtitle:50, body:280}, photo:true,
+  defaults:{scale:100, weight:6, margin:60, offset:0, grid:true, scheme:'light', zoom:100, px:50, py:50},
+  draw(ctx, d, s, c){
+    const M = s.margin, wt = WEIGHTS[s.weight], X = cols(M, 12);
+    if (s.grid) gridLines(ctx, c, X, [0.34, 0.62].map(f => H*f));
+    let Ts = Math.round(420*s.scale/100);
+    const title = (d.title || 'Title').replace(/\n/g,' ');
+    const x0 = -Ts*0.03, run = W - x0;
+    setF(ctx, DISP, wt, Ts);
+    let n = Math.ceil(mw(ctx, title)/run);
+    while (n > 3 && Ts > 120){ Ts = Math.floor(Ts*0.9); setF(ctx, DISP, wt, Ts); n = Math.ceil(mw(ctx, title)/run); }
+    const lead = Ts*0.84;
+    const y0 = M*0.3 + Ts*0.76 + s.offset;
+    ctx.fillStyle = c.fg;
+    for (let i = 0; i < n; i++) dt(ctx, title, x0 - i*run, y0 + i*lead);
+    // picture row
+    const top = y0 + (n - 1)*lead + Ts*0.3 + 60;
+    const ix = X[3], iw = X[9] - X[3], ih = Math.min(iw*0.62, H*0.34);
+    drawPhoto(ctx, s, c, ix, top, iw, ih);
+    if (s.logo) drawLogo(ctx, c, M, top, 56);
+    setF(ctx, TEXT, 500, 28); ctx.fillStyle = c.mute;
+    if (d.time) dt(ctx, d.time, M, top + ih - 120);
+    ctx.fillStyle = c.fg;
+    if (d.date){ const dl0 = d.date.split('\n')[0]; fitSize(ctx, DISP, 600, [dl0], () => X[3] - M - 30, 100); dt(ctx, dl0, M, top + ih); }
+    // right of picture
+    let ry = top + 64;
+    if (d.subtitle){
+      setF(ctx, DISP, 600, 76);
+      wrap(ctx, d.subtitle, X[12] - X[9] - 30).forEach(l => { dt(ctx, l, X[9] + 24, ry); ry += 70; });
+      ry += 10;
+    }
+    setF(ctx, TEXT, 500, 28); ctx.fillStyle = c.mute;
+    const cap = [d.venue, ...lines(d.address)].filter(Boolean).join(', ');
+    if (cap) wrap(ctx, '( ' + cap + ' )', X[12] - X[9] - 30).forEach(l => { dt(ctx, l, X[9] + 24, ry); ry += 38; });
+    // body paragraph with *grey* words
+    if (d.bodyRich){
+      const bs = 92;
+      setF(ctx, DISP, 600, bs);
+      const words = d.bodyRich.split(/\s+/).filter(Boolean);
+      let grey = false; const toks = words.map(w => {
+        let g = grey;
+        if (w.startsWith('*')){ g = true; grey = true; w = w.slice(1); }
+        if (w.endsWith('*') || w.endsWith('*,') || w.endsWith('*.')){ grey = false; w = w.replace('*',''); }
+        return {w, g};
+      });
+      const rows = []; let row = [], rw = 0, sp = mw(ctx, ' ');
+      toks.forEach(t => { const tw = mw(ctx, t.w); if (row.length && rw + sp + tw > W - 2*M){ rows.push(row); row = []; rw = 0; } rw += (row.length ? sp : 0) + tw; row.push({...t, tw}); });
+      if (row.length) rows.push(row);
+      const bl = bs*1.02, by = H - M - bs*0.2 - (rows.length - 1)*bl;
+      rows.forEach((r, i) => { let x = M; r.forEach(t => { ctx.fillStyle = t.g ? c.mute : c.fg; dt(ctx, t.w, x, by + i*bl); x += t.tw + sp; }); });
+      if (d.smallprint){ setF(ctx, TEXT, 500, 26); ctx.fillStyle = c.mute; dt(ctx, '( ' + d.smallprint + ' )', M, by - bs*CAP - 30); }
+    } else if (d.smallprint){ setF(ctx, TEXT, 500, 26); ctx.fillStyle = c.mute; dt(ctx, d.smallprint, M, H - M); }
+  }
+});
+
+/* 4 — Workshop */
+T.push({
+  id:'workshop', name:'Workshop', tags:'type only · long body',
+  fields:['title','subtitle','body','lineup','date','time','venue','address','contact','url','smallprint'],
+  limits:{title:40, subtitle:60, body:320, lineup:6}, photo:false,
+  defaults:{scale:100, weight:4, margin:70, offset:0, grid:false, scheme:'light'},
+  draw(ctx, d, s, c){
+    const M = s.margin, CW = W - 2*M, wt = WEIGHTS[s.weight];
+    const X2 = M + CW*0.32, X3 = M + CW*0.6;
+    const tl = wordLines(up(d.title) || 'TITLE');
+    let size = fitSize(ctx, DISP, wt, tl, i => CW - (i ? 40 : 0), 330*s.scale/100);
+    const lead = size*0.84;
+    let y = M + size*CAP + s.offset;
+    ctx.fillStyle = c.fg;
+    tl.forEach((l, i) => dt(ctx, l, M + (i ? size*0.1 : 0), y + i*lead));
+    y += (tl.length - 1)*lead + size*0.25;
+    if (d.subtitle){
+      setF(ctx, DISP, 500, 112);
+      wrap(ctx, d.subtitle, W - M - X2).forEach(l => { y += 112*1.05; dt(ctx, l, X2, y); });
+      y += 40;
+    }
+    if (d.body){
+      setF(ctx, TEXT, 500, 56); y += 30;
+      wrap(ctx, d.body, (W - M - X2)*0.9).forEach(l => { y += 56*1.3; dt(ctx, l, X2, y); });
+    }
+    // lineup
+    let ly = Math.max(y + 140, H*0.6);
+    if (d.lineup.length){
+      setF(ctx, TEXT, 500, 50);
+      d.lineup.forEach((r, i) => { dt(ctx, r.name, M, ly + i*64); if (r.detail) dt(ctx, r.detail, X2, ly + i*64); });
+    }
+    if (s.logo) drawLogo(ctx, c, W - M, ly - 50*CAP, 80, 'right');
+    // footer
+    const fb = H - M;
+    setF(ctx, TEXT, 500, 34);
+    if (d.smallprint) dt(ctx, d.smallprint, M, fb);
+    const fr = [d.contact, d.url].filter(Boolean).join('    ');
+    if (fr) dt(ctx, fr, W - M, fb, 'right');
+    const vy = fb - 130;
+    setF(ctx, DISP, 500, 66);
+    const vline = [d.venue, ...lines(d.address)].filter(Boolean).join(', ');
+    if (vline) dt(ctx, vline, M, vy);
+    const dl = (d.date || '').split('\n').filter(Boolean);
+    let tlines = (d.time || '').includes('\n') ? d.time.split('\n') : (d.time || '').split(/\s*[–-]\s*/).filter(Boolean);
+    if (tlines.length === 2) tlines = [tlines[0] + '–', tlines[1]];
+    const ds = 150;
+    setF(ctx, DISP, 500, ds);
+    const dbot = vy - 66*CAP - 60;
+    dl.forEach((l, i) => dt(ctx, l, M, dbot - (dl.length - 1 - i)*ds*0.9));
+    tlines.forEach((l, i) => dt(ctx, l, X3, dbot - (tlines.length - 1 - i)*ds*0.9));
+  }
+});
+
+/* 5 — Exhibition */
+T.push({
+  id:'exhibition', name:'Exhibition', tags:'1 photo · big numeral',
+  fields:['title','subtitle','date','time','venue','address','contact','url','smallprint'],
+  limits:{title:70, subtitle:70}, photo:true,
+  defaults:{scale:100, weight:6, margin:110, offset:0, grid:false, scheme:'grey', zoom:100, px:50, py:50},
+  draw(ctx, d, s, c){
+    const M = s.margin, CW = W - 2*M, wt = WEIGHTS[s.weight];
+    ctx.fillStyle = c.fg;
+    setF(ctx, TEXT, 500, 36);
+    const label = d.smallprint || d.venue || '';
+    if (label) dt(ctx, label, M, M + 36*CAP);
+    const num = ((d.date || '').match(/\d+/) || [''])[0];
+    const ns = Math.round(460*s.scale/100);
+    setF(ctx, DISP, 700, ns);
+    const nw = num ? mw(ctx, num) : 0;
+    if (num) dt(ctx, num, W - M, M + ns*CAP + s.offset, 'right');
+    const ts = Math.round(118*s.scale/100);
+    setF(ctx, DISP, wt, ts);
+    let y = M + 36 + 90 + ts*CAP + s.offset;
+    const tw = Math.min(CW*0.66, CW - nw - 80);
+    wrap(ctx, d.title || 'Title', tw).forEach(l => { dt(ctx, l, M, y); y += ts*1.02; });
+    if (d.subtitle){ setF(ctx, DISP, 400, ts); wrap(ctx, d.subtitle, tw).forEach(l => { dt(ctx, l, M, y); y += ts*1.02; }); }
+    const ry = Math.max(H*0.41, y + 40);
+    ctx.fillRect(M, ry, CW, 3);
+    const colsT = [
+      [d.venue, ...lines(d.address)],
+      [d.date && d.date.replace(/\n/g,' '), d.time],
+      [d.contact, d.url]
+    ];
+    colsT.forEach((col, i) => {
+      const f = col.filter(Boolean); let cy = ry + 64;
+      f.forEach((t, j) => { setF(ctx, TEXT, j ? 500 : 700, 32); wrap(ctx, t, CW/3 - 40).forEach(l => { dt(ctx, l, M + i*CW/3, cy); cy += 42; }); });
+    });
+    if (s.logo) drawLogo(ctx, c, M, ry - 60 - 64, 64);
+    const iy = ry + 64 + 42*4 + 30;
+    drawPhoto(ctx, s, c, M, iy, CW, H - M - iy);
+  }
+});
+
+/* 6 — Zürich */
+T.push({
+  id:'zurich', name:'Zürich', tags:'listings · type only',
+  fields:['title','subtitle','date','time','venue','lineup','smallprint'],
+  limits:{title:24, subtitle:30, lineup:16}, photo:false,
+  defaults:{scale:100, weight:5, margin:60, offset:0, grid:false, scheme:'dark'},
+  draw(ctx, d, s, c){
+    const M = s.margin, wt = WEIGHTS[s.weight], X = cols(M, 4);
+    if (s.grid){ const ys = []; for (let k = 1; k < 9; k++) ys.push(H*k/9); gridLines(ctx, c, X, ys); }
+    ctx.fillStyle = c.fg;
+    // listings
+    const per = Math.max(1, Math.ceil(d.lineup.length/4));
+    const cw = X[1] - X[0] - 30;
+    d.lineup.forEach((r, i) => {
+      const col = Math.floor(i/per), k = i % per;
+      if (!colY[col] || k === 0) colY[col] = M + 30;
+      let y = colY[col];
+      setF(ctx, TEXT, 700, 34); wrap(ctx, r.name, cw).forEach(l => { dt(ctx, l, X[col] + 4, y); y += 41; });
+      if (r.detail){ setF(ctx, TEXT, 500, 34); wrap(ctx, r.detail, cw).forEach(l => { dt(ctx, l, X[col] + 4, y); y += 41; }); }
+      ctx.fillRect(X[col] + 4, y - 26, cw, 2);
+      colY[col] = y + 14;
+    });
+    // bottom stack, built bottom-up
+    const sc = s.scale/100;
+    const stack = [];
+    if (d.smallprint || d.time) stack.push({t:[d.smallprint, d.time].filter(Boolean).join(' · '), x:X[1], size:80, w:500});
+    if (d.subtitle) stack.push({t:d.subtitle, x:X[2], size:80, w:500});
+    if (d.venue) stack.push({t:d.venue, x:X[1], size:200*sc, w:wt, fit:W - M - X[1]});
+    stack.push({t:d.title || 'Title', x:M, size:380*sc, w:wt, fit:W - 2*M});
+    if (d.date) stack.push({t:d.date.replace(/\n/g,' '), x:X[1], size:640*sc, w:wt, fit:W - M - X[1]});
+    stack.forEach(o => { if (o.fit){ o.size = fitSize(ctx, DISP, o.w, [o.t], () => o.fit, o.size); } });
+    let y = H - M - stack[stack.length-1].size*0.02 + s.offset;
+    for (let i = stack.length - 1; i >= 0; i--){
+      const o = stack[i];
+      setF(ctx, DISP, o.w, o.size); dt(ctx, o.t, o.x, y);
+      if (s.logo && o.t === (d.venue || '') && d.venue) drawLogo(ctx, c, M, y - o.size*CAP, o.size*CAP*0.9);
+      const nxt = stack[i-1];
+      if (nxt) y -= o.size*CAP + Math.max(40, nxt.size*0.24);
+    }
+    if (s.logo && !d.venue) drawLogo(ctx, c, W - M, H*0.45, 90, 'right');
+  }
+});
+const colY = [];
+
+/* 7 — Product */
+T.push({
+  id:'product', name:'Product', tags:'1 photo · wordmark',
+  fields:['title','subtitle','date','time','venue','address','contact','url'],
+  limits:{title:50, subtitle:60}, photo:true,
+  defaults:{scale:100, weight:4, margin:90, offset:0, grid:false, scheme:'light', zoom:100, px:50, py:50},
+  draw(ctx, d, s, c){
+    const M = s.margin, CW = W - 2*M, wt = WEIGHTS[s.weight];
+    ctx.fillStyle = c.fg;
+    if (s.logo) drawLogo(ctx, c, M, M, 110);
+    else if (d.venue){ setF(ctx, DISP, 500, 96); dt(ctx, d.venue, M, M + 96*CAP); }
+    const tx = M + CW*0.36, ts = Math.round(150*s.scale/100);
+    setF(ctx, DISP, wt, ts);
+    const tl = wrap(ctx, d.title || 'Title', W - M - tx);
+    const sub = d.subtitle ? (setF(ctx, DISP, wt, ts*0.5), wrap(ctx, d.subtitle, W - M - tx)) : [];
+    const infoY = H*0.3;
+    let y = infoY - 80 - sub.length*ts*0.55 - (tl.length - 1)*ts*1.0 + s.offset;
+    setF(ctx, DISP, wt, ts);
+    tl.forEach(l => { dt(ctx, l, tx, y); y += ts; });
+    if (sub.length){ setF(ctx, DISP, wt, ts*0.5); ctx.fillStyle = c.mute; y += ts*0.05 - ts*0.45; sub.forEach(l => { dt(ctx, l, tx, y); y += ts*0.55; }); ctx.fillStyle = c.fg; }
+    setF(ctx, TEXT, 500, 30);
+    const left = [s.logo ? d.venue : '', lines(d.address).join(', ')].filter(Boolean).join(', ');
+    if (left) dt(ctx, left, M, infoY);
+    const mid = [d.date && d.date.replace(/\n/g,' '), d.time].filter(Boolean).join(', ');
+    if (mid) dt(ctx, mid, tx, infoY);
+    let rx = W - M;
+    if (d.url){ rx -= dt(ctx, d.url, rx, infoY, 'right') + 70; }
+    if (d.contact) dt(ctx, d.contact, rx, infoY, 'right');
+    const iy = infoY + 50;
+    drawPhoto(ctx, s, c, M, iy, CW, H - M - iy);
+  }
+});
+
+/* 8 — Dark photo */
+T.push({
+  id:'darkphoto', name:'Dark photo', tags:'1 photo · names',
+  fields:['title','date','time','venue','address','lineup','contact','url','smallprint'],
+  limits:{title:40, lineup:3}, photo:true,
+  defaults:{scale:100, weight:4, margin:80, offset:0, grid:false, scheme:'dark', zoom:100, px:50, py:50, bw:true},
+  draw(ctx, d, s, c){
+    const M = s.margin, CW = W - 2*M, wt = WEIGHTS[s.weight];
+    const ph = {x:W*0.4, y:H*0.5, w:W - M - W*0.4, h:H*0.31};
+    drawPhoto(ctx, s, c, ph.x, ph.y, ph.w, ph.h);
+    ctx.fillStyle = c.fg;
+    // date
+    const dl = (d.date || 'Date').split('\n').filter(Boolean);
+    const ds = fitSize(ctx, DISP, wt, dl, () => CW*0.75, 320*s.scale/100);
+    let y = M + ds*CAP;
+    dl.forEach((l, i) => dt(ctx, l, M, y + i*ds*0.9));
+    y += (dl.length - 1)*ds*0.9;
+    // names
+    const entries = d.lineup.length ? d.lineup : [{name:d.title || 'Name', detail:''}];
+    if (d.lineup.length && d.title){ setF(ctx, TEXT, 600, 44); y += 120; dt(ctx, d.title, M, y); }
+    const ns0 = Math.round(240*s.scale/100);
+    const xs = i => (i % 2 === 0 ? W*0.36 : M);
+    const all = entries.flatMap((e, i) => e.name.split(/\s+/).map(w => ({w, i})));
+    const ns = fitSize(ctx, DISP, wt, all.map(a => a.w), k => W - M*0.5 - xs(all[k].i), ns0);
+    y += ns*0.55 + s.offset;
+    entries.forEach((e, i) => {
+      const ws = e.name.split(/\s+/);
+      let lastW = 0;
+      ws.forEach(w => { y += ns*0.86; setF(ctx, DISP, wt, ns); ctx.fillStyle = c.fg; lastW = dt(ctx, w, xs(i), y); });
+      if (e.detail){ setF(ctx, DISP, 500, 56); dt(ctx, '(' + e.detail + ')', xs(i) + lastW, y + 76, 'right'); y += 40; }
+      y += ns*0.12;
+    });
+    // address block
+    setF(ctx, DISP, 500, 62);
+    let ay = ph.y + ph.h + 110;
+    [...lines(d.address).slice(0,2), d.time].filter(Boolean).forEach(l => { dt(ctx, l, W*0.47, ay); ay += 70; });
+    // footer
+    setF(ctx, TEXT, 500, 26);
+    const fy = H - M*0.8;
+    let fx = M;
+    if (s.logo){ fx += drawLogo(ctx, c, M, fy - 56, 60) + 50; }
+    if (d.venue) dt(ctx, d.venue, fx, fy - 24);
+    if (d.smallprint) dt(ctx, d.smallprint, fx, fy + 10);
+    if (d.contact) dt(ctx, d.contact, W*0.47, fy - 24);
+    if (d.url) dt(ctx, d.url, W*0.7, fy - 24);
+  }
+});
+
+/* 9 — Modular grid */
+T.push({
+  id:'modular', name:'Modular grid', tags:'type only · grid',
+  fields:['title','subtitle','date','time','body','venue','address','lineup','smallprint'],
+  limits:{title:40, subtitle:40, body:220, lineup:2}, photo:false,
+  defaults:{scale:100, weight:6, margin:40, offset:0, grid:true, scheme:'light'},
+  draw(ctx, d, s, c){
+    const M = s.margin, wt = WEIGHTS[s.weight];
+    const X = [M, W/2, W - M], Y = [1,2,3,4,5].map(k => H*k/6);
+    if (s.grid) gridLines(ctx, c, X, Y);
+    const pad = 22, colW = W/2 - M - pad*2;
+    const blocks = [up(d.title) || 'TITLE', up(d.subtitle), ...d.lineup.map(r => up([r.detail, r.name].filter(Boolean).join(' by ')))].filter(Boolean);
+    // one size for all headline blocks
+    let size = Math.round(170*s.scale/100);
+    for (let k = 0; k < 30; k++){
+      setF(ctx, DISP, wt, size);
+      const ok = blocks.every((b, i) => { const ls = wrap(ctx, b, i > 1 ? W - 2*M - pad*2 : colW); return ls.length <= 3 && ls.every(l => mw(ctx, l) <= (i > 1 ? W - 2*M : colW)); });
+      if (ok) break; size = Math.floor(size*0.94);
+    }
+    const lead = size*0.9;
+    ctx.fillStyle = c.fg;
+    setF(ctx, DISP, wt, size);
+    wrap(ctx, up(d.title) || 'TITLE', colW).forEach((l, i) => dt(ctx, l, M + pad, pad + size*CAP + i*lead + s.offset));
+    if (d.subtitle) wrap(ctx, up(d.subtitle), colW).forEach((l, i) => dt(ctx, l, W/2 + pad, Y[0] + pad + size*CAP + i*lead + s.offset));
+    if (d.lineup.length){
+      const ll = d.lineup.flatMap(r => wrap(ctx, up([r.detail, r.name].filter(Boolean).join(' by ')), W - 2*M - pad*2));
+      ll.forEach((l, i) => dt(ctx, l, M + pad, H - pad - size*0.2 - (ll.length - 1 - i)*lead));
+    }
+    setF(ctx, DISP, 500, 80);
+    [up(d.date), up(d.time)].filter(Boolean).flatMap(x => x.split('\n')).forEach((l, i) => dt(ctx, l, W - M - pad, pad + 80*CAP + i*80*0.95, 'right'));
+    if (d.body){ setF(ctx, TEXT, 500, 52); wrap(ctx, d.body, colW).forEach((l, i) => dt(ctx, l, M + pad, Y[1] + pad + 52 + i*62)); }
+    const vr = [up(d.venue), ...lines(up(d.address)), up(d.smallprint)].filter(Boolean);
+    setF(ctx, DISP, 500, 80);
+    vr.forEach((l, i) => dt(ctx, l, W - M - pad, Y[3] + pad + 80*CAP + i*76, 'right'));
+    if (s.logo) drawLogo(ctx, c, W - M - pad, Y[2] + pad, 80, 'right');
+  }
+});
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const KEY = 'minimalist:v1';
+const SAMPLE = {
+  title:'Modular Systems', subtitle:'In Urban Culture', date:'25 Aug', time:'19:00',
+  venue:'Centre for Design', address:'Room 402, Level 2', lineup:'Anna Roth | Lecture',
+  body:'', contact:'', url:'', smallprint:'Free entry'
+};
+let state = { data:{...SAMPLE}, tpl:'modular', settings:{}, scheme:{}, logo:false };
+try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.data) state = {...state, ...saved}; } catch(e){}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+
+function tplById(id){ return T.find(t => t.id === id) || T[0]; }
+function settingsFor(t){
+  const base = {zoom:100, px:50, py:50, bw:false, ...t.defaults};
+  return {...base, ...(state.settings[t.id] || {})};
+}
+function parsed(){
+  const d = {...state.data};
+  for (const k of FIELDS) d[k] = (d[k] || '').trim();
+  d.bodyRich = d.body; d.body = d.body.replace(/\*/g, '');
+  d.lineup = d.lineup.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [n, ...rest] = l.split('|'); return {name:n.trim(), detail:rest.join('|').trim()}; });
+  return d;
+}
+function colours(scheme){
+  const sc = SCHEMES[scheme] || SCHEMES.light;
+  return {...sc, mute: mix(sc.fg, sc.bg, 0.48), line: mix(sc.fg, sc.bg, 0.16)};
+}
+function mix(a, b, t){
+  const p = h => [1,3,5].map(i => parseInt(h.slice(i, i+2), 16));
+  const A = p(a), B = p(b);
+  return '#' + A.map((v, i) => Math.round(B[i] + (v - B[i])*t).toString(16).padStart(2,'0')).join('');
+}
+
+/* compatibility: which layouts can carry the info entered */
+function check(t, d){
+  const drops = [], over = [], notes = [];
+  for (const f of FIELDS){
+    const filled = f === 'lineup' ? d.lineup.length > 0 : !!d[f];
+    if (filled && !t.fields.includes(f)) drops.push(LABELS[f]);
+  }
+  const L = t.limits || {};
+  if (L.title && d.title.length > L.title) over.push('title too long');
+  if (L.subtitle && d.subtitle.length > L.subtitle) over.push('subtitle too long');
+  if (L.body && d.body.length > L.body) over.push('body too long');
+  if (L.lineup && d.lineup.length > L.lineup) over.push(`max ${L.lineup} names`);
+  if (t.photo && !photo) notes.push('needs a photo');
+  return {ok: !drops.length && !over.length, drops, over, notes};
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+const stage = document.getElementById('stage');
+function paint(ctx, t, d, s, scheme, logo){
+  const c = colours(scheme);
+  ctx.save();
+  ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+  t.draw(ctx, d, {...s, logo}, c);
+  ctx.restore();
+}
+let raf = 0;
+function render(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(doRender); }
+function doRender(){
+  const d = parsed(), t = tplById(state.tpl), s = settingsFor(t);
+  const scheme = state.scheme[t.id] || t.defaults.scheme;
+  paint(stage.getContext('2d'), t, d, s, scheme, state.logo);
+  renderThumbs(d);
+  renderUI(t, s, scheme, d);
+}
+function renderThumbs(d){
+  const box = document.getElementById('thumbs');
+  if (!box.children.length){
+    T.forEach(t => {
+      const el = document.createElement('div'); el.className = 'thumb'; el.dataset.id = t.id;
+      const cv = document.createElement('canvas'); cv.width = 216; cv.height = 270;
+      const cap = document.createElement('small');
+      el.append(cv, cap); el.onclick = () => { state.tpl = t.id; save(); render(); };
+      box.append(el);
+    });
+  }
+  [...box.children].forEach(el => {
+    const t = tplById(el.dataset.id), r = check(t, d);
+    const cv = el.querySelector('canvas'), x = cv.getContext('2d');
+    x.setTransform(216/W, 0, 0, 216/W, 0, 0);
+    paint(x, t, d, settingsFor(t), state.scheme[t.id] || t.defaults.scheme, state.logo);
+    el.classList.toggle('on', t.id === state.tpl);
+    el.classList.toggle('off', !r.ok);
+    const why = r.ok ? (r.notes.join(', ') || t.tags) : [r.drops.length ? 'no ' + r.drops.join(', ') : '', ...r.over].filter(Boolean).join(' · ');
+    el.querySelector('small').innerHTML = `<b>${t.name}</b>${why}`;
+  });
+}
+function renderUI(t, s, scheme, d){
+  const avail = T.filter(x => check(x, d).ok);
+  const i = avail.indexOf(t);
+  document.getElementById('tname').textContent = `${t.name}  ${i >= 0 ? (i+1) + ' / ' + avail.length : '(not a fit)'}`;
+  const r = check(t, d);
+  const msgs = [];
+  if (r.drops.length) msgs.push(`This layout doesn't show: ${r.drops.join(', ')}.`);
+  if (r.over.length) msgs.push(`This layout can't fit: ${r.over.join(', ')}.`);
+  if (r.notes.length) msgs.push(r.notes.join(', ') + '.');
+  document.getElementById('warn').textContent = msgs.join(' ');
+  document.querySelectorAll('#schemes button').forEach(b => b.classList.toggle('on', b.dataset.s === scheme));
+  const set = (id, v, label) => { const el = document.getElementById('s_' + id); if (el.type === 'checkbox') el.checked = !!v; else el.value = v; const o = document.getElementById('v_' + id); if (o) o.textContent = label ?? v; };
+  set('scale', s.scale, s.scale + '%');
+  set('weight', s.weight, WEIGHT_NAMES[WEIGHTS[s.weight]]);
+  set('margin', s.margin, s.margin + 'px');
+  set('offset', s.offset, s.offset + 'px');
+  set('grid', s.grid); set('bw', s.bw);
+  set('zoom', s.zoom, s.zoom + '%'); set('px', s.px); set('py', s.py);
+  const usesPhoto = t.photo;
+  ['s_zoom','s_px','s_py','s_bw'].forEach(id => document.getElementById(id).disabled = !usesPhoto);
+  document.getElementById('logoOn').checked = state.logo;
+}
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+FIELDS.forEach(f => {
+  const el = document.getElementById('f_' + f);
+  el.value = state.data[f] || '';
+  el.addEventListener('input', () => { state.data[f] = el.value; save(); render(); });
+});
+['scale','weight','margin','offset','zoom','px','py'].forEach(k => {
+  document.getElementById('s_' + k).addEventListener('input', e => setS(k, +e.target.value));
+});
+['grid','bw'].forEach(k => document.getElementById('s_' + k).addEventListener('change', e => setS(k, e.target.checked)));
+function setS(k, v){ const id = state.tpl; state.settings[id] = {...(state.settings[id] || {}), [k]: v}; save(); render(); }
+document.getElementById('reset').onclick = () => { delete state.settings[state.tpl]; delete state.scheme[state.tpl]; save(); render(); };
+document.querySelectorAll('#schemes button').forEach(b => b.onclick = () => { state.scheme[state.tpl] = b.dataset.s; save(); render(); });
+document.getElementById('logoOn').onchange = e => { state.logo = e.target.checked; save(); render(); };
+
+function step(dir){
+  const d = parsed();
+  const avail = T.filter(x => check(x, d).ok);
+  const list = avail.length ? avail : T;
+  const i = list.indexOf(tplById(state.tpl));
+  const n = list[(i + dir + list.length) % list.length] || list[0];
+  state.tpl = n.id; save(); render();
+}
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+document.addEventListener('keydown', e => {
+  if (/INPUT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.type !== 'range' && document.activeElement.type !== 'checkbox') return;
+  if (e.key === 'ArrowRight'){ e.preventDefault(); step(1); }
+  if (e.key === 'ArrowLeft'){ e.preventDefault(); step(-1); }
+});
+
+document.getElementById('photo').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => { photo = img; photoBW = makeBW(img); document.getElementById('photoName').textContent = f.name; render(); };
+  img.src = URL.createObjectURL(f);
+});
+document.getElementById('clearPhoto').onclick = () => { photo = photoBW = null; document.getElementById('photo').value = ''; document.getElementById('photoName').textContent = ''; render(); };
+
+document.getElementById('export').onclick = () => {
+  const t = tplById(state.tpl);
+  const slug = (state.data.title || 'poster').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40) || 'poster';
+  doRender();
+  stage.toBlob(b => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = `${slug}-${t.id}.jpg`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, 'image/jpeg', 0.95);
+};
+
+/* ============================================================
+   FONTS: wait for Adobe Fonts before drawing
+   ============================================================ */
+async function loadFonts(){
+  const el = document.getElementById('fontState');
+  const jobs = [];
+  WEIGHTS.forEach(w => jobs.push(document.fonts.load(`${w} 100px ${DISP}`)));
+  [400,500,700].forEach(w => jobs.push(document.fonts.load(`${w} 100px ${TEXT}`)));
+  try { await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]); } catch(e){}
+  const ok = document.fonts.check(`500 100px ${DISP}`) && [...document.fonts].some(f => f.family.replace(/"/g,'') === DISP && f.status === 'loaded');
+  el.textContent = ok ? 'Neue Haas Grotesk loaded' : 'Adobe Fonts not loaded on this domain: using Helvetica fallback. Add this domain to kit trb0tce.';
+  el.classList.toggle('bad', !ok);
+  render();
+}
+document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => render());
+render();
+window.addEventListener('load', loadFonts);
+</script>
+</body>
+</html>
