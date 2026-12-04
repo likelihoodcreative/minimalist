@@ -67,6 +67,13 @@
   .na input,.na textarea,.na select{background:transparent}
   label:has(input:disabled),label:has(select:disabled){opacity:.35}
   #photoHead{display:flex;gap:8px;align-items:baseline}
+  .banner{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--fg);padding:9px 10px;margin:0 0 10px;font-size:11px;line-height:1.45;background:#fff}
+  .banner span{flex:1}
+  .banner button{border:0;padding:0 2px;font-size:16px;line-height:1;background:transparent}
+  .banner.ok{border-color:var(--line);color:var(--mute)}
+  .ideas{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .ideas b{width:100%;font-size:11px;color:var(--mute);font-weight:500}
+  .ideas button{padding:5px 8px;font-size:11px}
   .sec{font-size:11px;font-weight:700;margin:14px 0 8px;padding-top:10px;border-top:1px solid var(--line)}
   .fontstate{font-size:11px;color:var(--mute);margin-top:6px}
   .fontstate.bad{color:#b00}
@@ -93,10 +100,15 @@
     <div class="fontstate" id="fontState">Loading fonts…</div>
 
     <h2>Brief</h2>
+    <div id="aiBanner" class="banner" style="display:none">
+      <span id="aiBannerText">I can help organise your information here if you’re running the latest Chrome with Gemini Nano, Chrome’s built-in AI, installed.</span>
+      <button id="aiDismiss" title="Dismiss">×</button>
+    </div>
     <textarea id="briefText" rows="4" placeholder="Paste a brief or caption: title, date, time, place, description…"></textarea>
     <div class="row" style="margin-top:6px"><button id="briefGo" class="primary">Organise into fields</button><button id="briefFileBtn">Upload .txt</button></div>
     <input type="file" id="briefFile" accept=".txt,.md,text/plain" style="display:none">
     <p class="hint" id="briefNote"></p>
+    <div id="titleIdeas" class="ideas" style="display:none"></div>
     <h2>Examples for this layout</h2>
     <div class="row"><button id="exOpt" class="primary">Show me the optimum</button></div>
     <div class="row" style="margin-top:6px"><button id="exMax">Show me the maximum</button><button id="exMin">Show me the minimum</button></div>
@@ -1544,10 +1556,87 @@ function parseBrief(text){
   if (body) out.data.body = body;
   return out;
 }
-function ingestBrief(text){
+/* ---------- Chrome's built-in AI (Gemini Nano): used only when it is already on this device ---------- */
+const AI_OPTS = {expectedInputs:[{type:'text', languages:['es', 'en']}], expectedOutputs:[{type:'text', languages:['es']}]};
+let AI_READY = false;
+async function checkAI(){
+  const banner = document.getElementById('aiBanner'), txt = document.getElementById('aiBannerText');
+  let ready = false;
+  try { if ('LanguageModel' in self) ready = (await LanguageModel.availability(AI_OPTS)) === 'available'; } catch(e){}
+  AI_READY = ready;
+  let dismissed = false; try { dismissed = localStorage.getItem('minimalist:aiDismissed') === '1'; } catch(e){}
+  if (ready){ banner.classList.add('ok'); txt.textContent = 'Chrome’s built-in AI (Gemini Nano) is on this device: briefs are organised with it, and nothing leaves your computer.'; banner.style.display = dismissed ? 'none' : ''; }
+  else banner.style.display = dismissed ? 'none' : '';
+}
+document.getElementById('aiDismiss').onclick = () => { document.getElementById('aiBanner').style.display = 'none'; try { localStorage.setItem('minimalist:aiDismissed', '1'); } catch(e){} };
+checkAI();
+async function aiParse(text){
+  const t = tplById(state.tpl), L = t.limits || {};
+  const schema = {type:'object', properties:{
+    title:{type:'string', maxLength:L.title || 40}, titleOptions:{type:'array', items:{type:'string', maxLength:40}, maxItems:4},
+    subtitle:{type:'string', maxLength:L.subtitle || 60}, date:{type:'string', description:'YYYY-MM-DD or empty'}, endDate:{type:'string'},
+    startTime:{type:'string', description:'HH:MM 24h or empty'}, endTime:{type:'string'},
+    venue:{type:'string'}, address:{type:'string'}, names:{type:'array', items:{type:'object', properties:{name:{type:'string'}, detail:{type:'string'}}, required:['name','detail']}, maxItems:6},
+    body:{type:'string'}, bodyShort:{type:'string', maxLength:140}, contact:{type:'string'}, url:{type:'string'}, smallprint:{type:'string'}},
+    required:['title','titleOptions','subtitle','date','endDate','startTime','endTime','venue','address','names','body','bodyShort','contact','url','smallprint']};
+  const session = await LanguageModel.create(AI_OPTS);
+  try {
+    const today = ISO(new Date());
+    const res = await session.prompt(`You sort an event brief into poster fields. Today is ${today}. Keep the brief's language and wording; do not invent facts. Leave a field empty if the brief does not say it.
+title: the event name, short and strong. titleOptions: up to 4 alternative titles, each under 40 characters, drawn from the brief.
+subtitle: a short supporting line if the brief has one. date/endDate: YYYY-MM-DD; if no year, the next time that date comes round. startTime/endTime: 24-hour HH:MM.
+venue: the place name. address: street, area, postcode, city. names: people, guests or partner accounts (e.g. @handles) with an optional role as detail.
+body: the description, as written. bodyShort: the same description cut to its key sentence, under 140 characters. contact: email or phone. url: website. smallprint: credits, thanks, entry conditions.
+
+Brief:
+${text}`, {responseConstraint:schema});
+    return JSON.parse(res);
+  } finally { session.destroy && session.destroy(); }
+}
+function showTitleIdeas(list){
+  const box = document.getElementById('titleIdeas'); box.innerHTML = '';
+  const ideas = [...new Set(list.map(x => (x || '').trim()).filter(Boolean))].slice(0, 5);
+  if (ideas.length < 2){ box.style.display = 'none'; return; }
+  const h = document.createElement('b'); h.textContent = 'Title ideas: click one to use it'; box.append(h);
+  ideas.forEach(tx => { const b = document.createElement('button'); b.textContent = tx; b.onclick = () => { state.data.title = tx; syncForm(); save(); render(); }; box.append(b); });
+  box.style.display = '';
+}
+// title ideas without AI: first line, capitalised names in the text, and the two together
+function ruleTitles(text, r){
+  const out = [r.data.title];
+  const clean = text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+  const re = /(?:[A-ZÁÉÍÓÚÑ][\wáéíóúñ'’]+(?:[ \t]+(?:in|en|de|del|of|the|y|and|&)[ \t]+|[ \t]+)){1,5}[A-ZÁÉÍÓÚÑ][\wáéíóúñ'’]+/g;
+  const skip = [r.data.title, r.data.venue, r.data.address, r.data.smallprint].filter(Boolean).map(x => x.toLowerCase());
+  clean.split('\n').forEach(line => (line.match(re) || []).forEach(n => {
+    const lo = n.toLowerCase();
+    if (n.split(/\s+/).length >= 2 && n.length <= 40 && !skip.some(x => x.includes(lo) || lo.includes(x)) && !/^(Gracias|Thanks|Estamos)/.test(n)) out.push(n);
+  }));
+  return out;
+}
+async function ingestBrief(text){
   if (!text.trim()) return deny('Paste a brief first.');
   if (!backup) backup = {data:{...state.data}, dh:{...state.dh}};
   const r = parseBrief(text);
+  let ideas = ruleTitles(text, r), usedAI = false;
+  if (AI_READY){
+    const btn = document.getElementById('briefGo'); btn.textContent = 'Organising…';
+    try {
+      const a = await aiParse(text); usedAI = true;
+      const keep = (v) => (v || '').trim();
+      // the pattern reader is exact on dates and times; the AI fills the rest
+      ['title','subtitle','venue','address','contact','url','smallprint'].forEach(f => { if (keep(a[f])) r.data[f] = keep(a[f]); });
+      if (keep(a.body)) r.data.body = keep(a.body);
+      const lim = (tplById(state.tpl).limits || {}).body;
+      if (lim && r.data.body && r.data.body.length > lim && keep(a.bodyShort)) r.data.body = keep(a.bodyShort);
+      if (Array.isArray(a.names) && a.names.length) r.data.lineup = a.names.filter(n => keep(n.name)).map(n => keep(n.name) + ' | ' + keep(n.detail)).join('\n');
+      if (!r.dh.from && /^\d{4}-\d{2}-\d{2}$/.test(a.date)) r.dh.from = a.date;
+      if (!r.dh.to && /^\d{4}-\d{2}-\d{2}$/.test(a.endDate)) r.dh.to = a.endDate;
+      if (!r.dh.h1 && /^\d{2}:\d{2}$/.test(a.startTime)) [r.dh.h1, r.dh.m1] = to24(...a.startTime.split(':'));
+      if (!r.dh.h2 && /^\d{2}:\d{2}$/.test(a.endTime)) [r.dh.h2, r.dh.m2] = to24(...a.endTime.split(':'));
+      ideas = [r.data.title, ...(a.titleOptions || []), ...ideas];
+    } catch(e){ toast('Chrome’s built-in AI couldn’t read this brief, so it was sorted by pattern instead.'); }
+    btn.textContent = 'Organise into fields';
+  }
   state.data = {title:'', subtitle:'', venue:'', address:'', lineup:'', body:'', contact:'', url:'', smallprint:'', ...r.data};
   state.dh = {...state.dh, from:'', to:'', h1:'', h2:'', m1:'00', m2:'00', ...r.dh};
   if (state.dh.to && state.dh.to !== state.dh.from && (state.dh.fmt === 'long' || state.dh.fmt === 'weekday')) state.dh.fmt = 'short';
@@ -1560,7 +1649,8 @@ function ingestBrief(text){
   const fits = T.filter(t => check(t, d).ok).map(t => t.name);
   const past = state.dh.from && new Date(state.dh.from + 'T23:59') < new Date();
   const got = filled.map(f => LABELS[f]).join(', ');
-  document.getElementById('briefNote').textContent = `Filled: ${got || 'nothing recognised'}. ` +
+  showTitleIdeas(ideas);
+  document.getElementById('briefNote').textContent = (usedAI ? 'Organised with Chrome’s built-in AI. ' : '') + `Filled: ${got || 'nothing recognised'}. ` +
     (fits.length ? `Fits ${fits.join(', ')}; showing ${best.name}.` : `No layout fits all of it; showing ${best.name}, the closest. Shorten what it flags.`) + (past ? ' The date in the brief has already passed.' : '') + ' Check the fields below.';
   document.getElementById('exRestore').style.display = '';
 }
