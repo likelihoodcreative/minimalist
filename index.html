@@ -986,15 +986,28 @@ T.push({
     y += ns*0.55 + s.offset;
     // lay the names out first, so we know whether they cross the photo
     const ops = [];
+    // each line is placed from the real ink of the line above, so descenders (g, p, y) never touch what follows
+    const gap = ns*0.06;
+    let base = null, bottom = null;
+    const ink = t => { const k = ctx.measureText(t), trk = ctx._ls*Math.max(0, [...t].length - 1); return {asc:k.actualBoundingBoxAscent, desc:k.actualBoundingBoxDescent, w:k.actualBoundingBoxLeft + k.actualBoundingBoxRight + trk}; };
     entries.forEach((e, i) => {
       const ws = e.name.split(/\s+/);
-      let lastW = 0;
-      setF(ctx, DISP, wt, ns);
-      ws.forEach(w => { y += ns*0.86; lastW = mw(ctx, w); ops.push({t:w, x:xs(i), y, f:[DISP, wt, ns], box:[xs(i), y - ns*CAP, xs(i) + lastW, y + ns*0.2]}); });
-      if (e.detail){ setF(ctx, DISP, 500, 56); const t = '(' + e.detail + ')', tw = mw(ctx, t);
-        ops.push({t, x:xs(i) + lastW, y:y + 76, f:[DISP, 500, 56], align:'right', box:[xs(i) + lastW - tw, y + 76 - 56*CAP, xs(i) + lastW, y + 90]}); y += 40; }
-      y += ns*0.12;
+      let lastInk = 0;
+      ws.forEach((w, wi) => {
+        setF(ctx, DISP, wt, ns); const k = ink(w);
+        const lead = base === null ? y + ns*0.86 : base + ns*0.86 + (wi === 0 ? ns*0.12 : 0);
+        base = Math.max(lead, bottom === null ? lead : bottom + gap + k.asc);
+        bottom = base + k.desc; lastInk = k.w;
+        ops.push({t:w, x:xs(i), y:base, f:[DISP, wt, ns], box:[xs(i), base - ns*CAP, xs(i) + k.w, base + k.desc]});
+      });
+      if (e.detail){
+        setF(ctx, DISP, 500, 56); const t = '(' + e.detail + ')', k = ink(t);
+        const dy = bottom + 18 + k.asc;                 // just below the lowest letter of the name
+        ops.push({t, x:xs(i) + lastInk, y:dy, f:[DISP, 500, 56], align:'right', box:[xs(i) + lastInk - k.w, dy - k.asc, xs(i) + lastInk, dy + k.desc]});
+        bottom = dy + k.desc;
+      }
     });
+    y = bottom ?? y;
     // names may overlap the outer 10% of the photo frame; any further in and the photo is taken out
     const inner = {x:ph.x + ph.w*0.1, y:ph.y + ph.h*0.1, w:ph.w*0.8, h:ph.h*0.8};
     const intrudes = ops.some(o => o.box[0] < inner.x + inner.w && o.box[2] > inner.x && o.box[1] < inner.y + inner.h && o.box[3] > inner.y);
