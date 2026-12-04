@@ -133,6 +133,7 @@
       <option value="hp5">Ilford HP5 Plus 400 (black and white)</option>
     </select></label>
     <label><span>Contrast <b id="v_contrast"></b></span><input type="range" id="s_contrast" min="-10" max="10" step="1"></label>
+    <label id="dimBox" style="display:none"><span>Dim behind text <b id="v_dim"></b></span><input type="range" id="s_dim" min="0" max="80" step="1"></label>
     <div id="magicBox" style="display:none">
       <p class="sec">Blurred section</p>
       <label><span>Film</span><select id="d_film">
@@ -904,7 +905,7 @@ T.push({
 
 /* 8 — Dark photo */
 T.push({
-  id:'darkphoto', min:['date','lineup'], name:'Dark photo', tags:'1 photo · names',
+  id:'darkphoto', dims:true, min:['date','lineup'], name:'Dark photo', tags:'1 photo · names',
   fields:['title','date','time','venue','address','lineup','contact','url','smallprint'],
   limits:{title:40, lineup:3}, photo:true,
   defaults:{scale:100, weight:4, margin:80, offset:0, grid:false, scheme:'dark', zoom:100, px:50, py:50, film:'hp5'},
@@ -940,7 +941,7 @@ T.push({
     drawPhoto(ctx, s, c, ph.x, ph.y, ph.w, ph.h, ph.x + ph.w/3);
     // text over the photo: dim the photo towards the background so the type reads
     const crosses = ops.some(o => o.box[0] < ph.x + ph.w && o.box[2] > ph.x && o.box[1] < ph.y + ph.h && o.box[3] > ph.y);
-    if (crosses && photo){ ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = c.bg; ctx.fillRect(ph.x, ph.y, ph.w, ph.h); ctx.restore(); }
+    if (crosses && photo){ ctx.save(); ctx.globalAlpha = (s.dim ?? 45)/100; ctx.fillStyle = c.bg; ctx.fillRect(ph.x, ph.y, ph.w, ph.h); ctx.restore(); }
     ctx.fillStyle = c.fg;
     ops.forEach(o => { setF(ctx, ...o.f); dt(ctx, o.t, o.x, o.y, o.align || 'left'); });
     // address block
@@ -1208,6 +1209,8 @@ function renderUI(t, s, scheme, d){
   set('weight', s.weight, WEIGHT_NAMES[WEIGHTS[s.weight]]);
   set('offset', s.offset, s.offset + 'px');
   document.getElementById('s_film').value = filmOf(s);
+  document.getElementById('dimBox').style.display = t.dims ? '' : 'none';
+  document.getElementById('s_dim').value = s.dim ?? 45; document.getElementById('v_dim').textContent = (s.dim ?? 45) + '%';
   // Magic fit: one set of controls per section
   const mg = !!(s.magic && t.photo);
   document.getElementById('magicBox').style.display = mg ? '' : 'none';
@@ -1338,7 +1341,7 @@ document.getElementById('exRestore').onclick = () => {
   if (backup){ state.data = backup.data; state.dh = backup.dh; backup = null; syncForm(); save(); render(); }
   document.getElementById('exRestore').style.display = 'none'; document.getElementById('exNote').textContent = '';
 };
-['scale','weight','offset','zoom','px','py','contrast'].forEach(k => {
+['scale','weight','offset','zoom','px','py','contrast','dim'].forEach(k => {
   document.getElementById('s_' + k).addEventListener('input', e => setS(k, +e.target.value));
 });
 document.getElementById('s_film').addEventListener('change', e => { setS('film', e.target.value); });
