@@ -1043,7 +1043,14 @@ T.push({
     const M = s.margin, wt = WEIGHTS[s.weight];
     const X = [M, W/2, W - M], Y = [1,2,3,4,5].map(k => H*k/6);
     const gut = 40, colW = W/2 - M - gut/2, RX = W/2 + gut/2;
-    const blocks = [up(d.title), up(d.subtitle), ...d.lineup.map(r => up([r.detail, r.name].filter(Boolean).join(' por ')))].filter(Boolean);
+    // "CHARLA POR ANNA ROTH" only when the detail is an activity; handles and roles go after the name
+    const modLine = r => {
+      if (!r.detail) return up(r.name);
+      if (/^@/.test(r.detail)) return up(r.name) + ' ' + r.detail.toLowerCase();
+      if (/^(en di[aá]logo|en conversaci[oó]n|invitad|curadur|host|anfitri)/i.test(r.detail) || !r.name) return up([r.name, r.detail].filter(Boolean).join(', '));
+      return up(r.detail + ' por ' + r.name);
+    };
+    const blocks = [up(d.title), up(d.subtitle), ...d.lineup.map(modLine)].filter(Boolean);
     // one size for all headline blocks
     let size = Math.round(170*s.scale/100);
     for (let k = 0; k < 30; k++){
@@ -1058,7 +1065,7 @@ T.push({
     mt.forEach((l, i) => dt(ctx, l, M, M + size*CAP + mts[i] + s.offset));
     if (d.subtitle){ const ms = wrap(ctx, up(d.subtitle), colW), mss = lineSteps(ctx, ms.map(l => [l]), lead); ms.forEach((l, i) => dt(ctx, l, RX, Y[0] + size*CAP + mss[i] + s.offset)); }
     if (d.lineup.length){
-      const ll = d.lineup.flatMap(r => wrap(ctx, up([r.detail, r.name].filter(Boolean).join(' por ')), W - 2*M));
+      const ll = d.lineup.flatMap(r => wrap(ctx, modLine(r), W - 2*M));
       const lls = lineSteps(ctx, ll.map(l => [l]), lead);
       ll.forEach((l, i) => dt(ctx, l, M, H - M - lls[ll.length - 1] + lls[i]));
     }
