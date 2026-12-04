@@ -22,7 +22,7 @@
   #credit{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20}
   #credit.on{display:flex}
   #credit div{background:#fff;max-width:420px;padding:24px;font-size:14px;line-height:1.5}
-  #credit p{margin:0 0 16px}
+  #credit p{margin:0 0 16px;white-space:pre-line}
   h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:22px 0 10px;color:var(--mute)}
   label{display:block;margin:0 0 10px}
   label span{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-bottom:4px}
@@ -135,6 +135,7 @@
     <label><span>Logo</span><select id="logoMode">
       <option value="text">“cora”</option>
       <option value="svg">Logo</option>
+      <option value="mark">Mark</option>
       <option value="none">None</option>
     </select></label>
     <label><span>Title</span><textarea id="f_title" rows="2"></textarea></label>
@@ -209,7 +210,7 @@
     <div id="stageWrap"><canvas id="stage" width="2160" height="2700"></canvas>
       <div id="fixBar" style="display:none"><button id="fixBtn" class="primary">Delete problems</button><button id="showAnyway">Show me anyway</button></div></div>
     <div id="toast"></div>
-    <div id="credit"><div><p id="creditText"></p><button class="primary" id="creditOk">OK</button></div></div>
+    <div id="credit"><div><p id="creditText"></p><button class="primary" id="creditOk">OK, copy credit</button><button id="creditCancel" style="margin-left:6px">Cancel</button></div></div>
     <div class="nav">
       <button id="prev" title="Previous layout (←)">←</button>
       <div id="tname"></div>
@@ -251,7 +252,7 @@ const W = 2160, H = 2700;
 /* ---------- language: Spanish / English interface ---------- */
 let LANG = (() => { try { const v = localStorage.getItem('minimalist:lang'); if (v) return v; } catch(e){} return /^es/i.test(navigator.language || '') ? 'es' : 'en'; })();
 const L = (en, es) => (LANG === 'es' ? es : en);
-const STATIC_ES = {"Loading fonts…": "Cargando tipografías…", "Load sample text": "Cargar texto de ejemplo", "Clear all text": "Borrar todo el texto", "Organise into fields": "Ordenar en campos", "Upload .txt": "Subir .txt", "Examples for this layout": "Ejemplos para este diseño", "Show me the optimum": "Mostrame el óptimo", "Show me the maximum": "Mostrame el máximo", "Show me the minimum": "Mostrame el mínimo", "Restore my text": "Recuperar mi texto", "Event info": "Datos del evento", "Title": "Título", "Subtitle": "Subtítulo", "optional": "opcional", "Venue": "Lugar", "Address": "Dirección", "Names / lineup": "Nombres / lineup", "+ Add row": "+ Agregar fila", "Body text": "Texto", "Wrap words in *asterisks* to set them grey (Bleed index).": "Poné palabras entre *asteriscos* para que salgan en gris (Bleed index).", "Contact": "Contacto", "Small print": "Letra chica", "Line breaks you type in Title and Address are kept.": "Se respetan los saltos de línea en Título y Dirección.", "Photo": "Foto", "Upload photo": "Subir foto", "Remove photo": "Quitar foto", "Next placeholder photo": "Siguiente foto de muestra", "Drag the photo on the poster to move it, scroll or pinch to zoom.": "Arrastrá la foto en el póster para moverla; usá la rueda o pellizcá para el zoom.", "Photo section": "Sección foto", "Blurred section": "Sección desenfocada", "Film": "Película", "No film": "Sin película", "Ilford HP5 Plus 400 (black and white)": "Ilford HP5 Plus 400 (blanco y negro)", "Contrast": "Contraste", "Blur": "Desenfoque", "Photo as full-bleed background": "Foto de fondo a sangre", "None": "Ninguno", "Layouts": "Diseños", "Colour": "Color", "Black / cream": "Negro / crema", "White / black": "Blanco / negro", "Black / grey": "Negro / gris", "Adjust": "Ajustes", "(saved per layout)": "(se guarda por diseño)", "Headline size": "Tamaño del titular", "Weight": "Peso", "Headline offset": "Desplazamiento del titular", "Horizontal": "Horizontal", "Vertical": "Vertical", "Reset layout": "Restablecer diseño", "Export JPG": "Exportar JPG", "Delete problems to download": "Borrá los problemas para descargar", "Delete problems": "Borrar problemas", "Show me anyway": "Mostrame igual", "Paste a brief or caption: title, date, time, place, description…": "Pegá un brief o un texto: título, fecha, hora, lugar, descripción…", "Previous layout (←)": "Diseño anterior (←)", "Next layout (→)": "Diseño siguiente (→)", "Dismiss": "Cerrar", "Date": "Fecha", "Until": "Hasta", "Format": "Formato", "Year": "Año", "Time": "Hora", "Time format": "Formato hora"};
+const STATIC_ES = {"Loading fonts…": "Cargando tipografías…", "Load sample text": "Cargar texto de ejemplo", "Clear all text": "Borrar todo el texto", "Organise into fields": "Ordenar en campos", "Upload .txt": "Subir .txt", "Examples for this layout": "Ejemplos para este diseño", "Show me the optimum": "Mostrame el óptimo", "Show me the maximum": "Mostrame el máximo", "Show me the minimum": "Mostrame el mínimo", "Restore my text": "Recuperar mi texto", "Event info": "Datos del evento", "Title": "Título", "Subtitle": "Subtítulo", "optional": "opcional", "Venue": "Lugar", "Address": "Dirección", "Names / lineup": "Nombres / lineup", "+ Add row": "+ Agregar fila", "Body text": "Texto", "Wrap words in *asterisks* to set them grey (Bleed index).": "Poné palabras entre *asteriscos* para que salgan en gris (Bleed index).", "Contact": "Contacto", "Small print": "Letra chica", "Line breaks you type in Title and Address are kept.": "Se respetan los saltos de línea en Título y Dirección.", "Photo": "Foto", "Upload photo": "Subir foto", "Remove photo": "Quitar foto", "Next placeholder photo": "Siguiente foto de muestra", "Drag the photo on the poster to move it, scroll or pinch to zoom.": "Arrastrá la foto en el póster para moverla; usá la rueda o pellizcá para el zoom.", "Photo section": "Sección foto", "Blurred section": "Sección desenfocada", "Film": "Película", "No film": "Sin película", "Ilford HP5 Plus 400 (black and white)": "Ilford HP5 Plus 400 (blanco y negro)", "Contrast": "Contraste", "Blur": "Desenfoque", "Photo as full-bleed background": "Foto de fondo a sangre", "None": "Ninguno", "Layouts": "Diseños", "Colour": "Color", "Black / cream": "Negro / crema", "White / black": "Blanco / negro", "Black / grey": "Negro / gris", "Adjust": "Ajustes", "(saved per layout)": "(se guarda por diseño)", "Headline size": "Tamaño del titular", "Weight": "Peso", "Headline offset": "Desplazamiento del titular", "Horizontal": "Horizontal", "Vertical": "Vertical", "Reset layout": "Restablecer diseño", "Export JPG": "Exportar JPG", "Delete problems to download": "Borrá los problemas para descargar", "Delete problems": "Borrar problemas", "Show me anyway": "Mostrame igual", "Paste a brief or caption: title, date, time, place, description…": "Pegá un brief o un texto: título, fecha, hora, lugar, descripción…", "Previous layout (←)": "Diseño anterior (←)", "Next layout (→)": "Diseño siguiente (→)", "Dismiss": "Cerrar", "Date": "Fecha", "Until": "Hasta", "Format": "Formato", "Year": "Año", "Time": "Hora", "Time format": "Formato hora", "Mark": "Isotipo"};
 const DISP = 'neue-haas-grotesk-display', TEXT = 'neue-haas-grotesk-text';
 const STACK = ', "Helvetica Neue", Helvetica, Arial, sans-serif';
 let CAP = 0.72;                         // cap height ratio, measured once fonts load
@@ -269,23 +270,26 @@ const LABELS_ES = {title:'título',subtitle:'subtítulo',date:'fecha',time:'hora
 const LABELS = new Proxy({}, {get:(_, k) => (LANG === 'es' ? LABELS_ES : LABELS_EN)[k]});
 
 /* ---------- logo ---------- */
-const LOGO_FALLBACK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 230"><path d="M.72,5.95h21.87v196.84h83.84v21.26H.72V5.95Z"/><path d="M212.5,177.31c0,27.62-21.6,48.96-48.57,48.96s-49.22-21.990-49.22-49.35,22.25-49.23,48.96-49.23S212.5,148.64,212.5,177.31ZM132.77,177.31c0,19.11,14.41,31.81,31.03,31.81s30.640-14,30.64-31.94-12.96-32.34-30.9-32.34C146.65,144.84,132.77,157.93,132.77,177.31Z"/><path d="M320.12,176.26c0,12.7-1.83,23.31-11.25,34.44-9.17,10.73-20.56,15.71-35.48,15.71-31.29,0-50.93-23.18-50.93-49.89s20.68-48.7,50.4-48.7c18.59,0,30.51,6.55,40.59,17.55l-12.57,12.43c-7.99-8.38-16.76-12.83-27.890-12.83-18.85,0-32.47,14.4-32.47,31.82s14.8,32.46,33.65,32.46c12.44,0,20.69-5.1,25.79-15.97h-27.23v-17.02H320.12Z"/><path d="M549.28,115c0,64.09-50.12,114.52-114.820,114.52s-115.13-52.55-115.13-113.61c0-65,50.43-115.43,113.3-115.43C498.85.48,549.28,50,549.28,115ZM342.11,115.910c0,53.77,42.53,92.34,91.74,92.34s92.65-38.88,92.650-93.55-44.35-92.95-92.65-92.95S342.11,60.02,342.11,115.910Z"/></svg>`;
-let logoSrc = LOGO_FALLBACK;
-const logoImgs = {};                    // colour -> Image
-function logoFor(color){
-  if (logoImgs[color]) return logoImgs[color];
-  const svg = logoSrc.replace(/<svg\b/, `<svg fill="${color}"`).replace(/style="fill:none;?"/g,'fill="none"');
-  const img = new Image();
-  img.onload = () => render();
+const LOGO_FILES = {svg:'logo.svg', mark:'logo-mark.svg'};
+const LOGO_SRC = {svg:`<svg id="Capa_1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 467.39 194.12"><path d="M105.3,194.11h-6.73c-54.35,0-98.57-43.46-98.57-96.88S44.22.36,98.57.36h6.73v9.7h-6.73c-49,0-88.87,39.1-88.87,87.17s39.87,87.18,88.87,87.18h6.73V194.11Z" style="fill:#010101;"/><path d="M393.34,153.35h54.84l9.76,40.45h9.45L420.69,0l-46.71,193.8h9.53M395.61,143.22l25.08-104.32,25.17,104.32H395.61Z" style="fill:#010101;"/><rect x="159.69" y="184.41" width="58.74" height="9.71" style="fill:#010101;"/><path d="M189.06,148.62c-41.33,0-74.95-33.33-74.95-74.31S147.73,0,189.06,0s74.94,33.34,74.94,74.31S230.38,148.62,189.06,148.62ZM189.06,9.64c-36.01,0-65.31,29.01-65.31,64.67s29.3,64.67,65.31,64.67,65.3-29.01,65.3-64.67S225.07,9.64,189.06,9.64Z" style="fill:#010101;"/><path d="M338.81,166.99v-23.45h-31.14c28.4-10.5,48.68-37.66,48.68-69.44,0-40.86-33.52-74.1-74.73-74.1v194.11h9.4v-40.41h38.39v13.56q.27,11.24,7.79,19.05t18.8,7.8v-9.58q-6.72,0-11.96-5.07Q338.81,174.39,338.81,166.99ZM291.02,10.3c31.47,4.52,55.72,31.4,55.72,63.8s-24.25,59.27-55.72,63.8V10.3Z" style="fill:#010101;"/></svg>`, mark:''};
+const logoImgs = {};                    // kind|colour -> Image
+const aspectOf = src => { const m = src.match(/viewBox="[\d.\s-]*?([\d.]+)\s+([\d.]+)"/); return m ? +m[1]/+m[2] : 1; };
+function logoFor(kind, color){
+  const key = kind + '|' + color;
+  if (logoImgs[key]) return logoImgs[key];
+  if (!LOGO_SRC[kind]) return null;
+  // the files carry their own fill: strip it so the logo takes the poster's colour
+  const svg = LOGO_SRC[kind].replace(/style="fill:[^"]*"/g, '').replace(/fill="#[0-9a-f]+"/gi, '').replace(/<svg\b/, `<svg fill="${color}"`);
+  const img = new Image(); img.onload = () => render();
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-  logoImgs[color] = img;
-  return img;
+  img._aspect = aspectOf(LOGO_SRC[kind]);
+  return logoImgs[key] = img;
 }
-fetch('logo.svg').then(r => r.ok ? r.text() : null).then(t => {
-  if (t && t.includes('<svg')) { logoSrc = t.replace(/<\?xml[^>]*>/,''); for (const k in logoImgs) delete logoImgs[k]; render(); }
-}).catch(()=>{});
-// Logo slot: the SVG logo, the word "cora", or nothing
-let USE_SVG = false, NO_LOGO = false;
+for (const k in LOGO_FILES) fetch(LOGO_FILES[k]).then(r => r.ok ? r.text() : null).then(t => {
+  if (t && t.includes('<svg')){ LOGO_SRC[k] = t.replace(/<\?xml[^>]*>/, ''); for (const x in logoImgs) if (x.startsWith(k + '|')) delete logoImgs[x]; render(); }
+}).catch(() => {});
+// Logo slot: the wordmark, the mark, the word "cora", or nothing
+let USE_SVG = false, NO_LOGO = false, LOGO_KIND = 'svg';
 const logoMode = v => v === true ? 'svg' : v === false || v == null ? 'text' : v;   // older saves stored a tickbox
 function drawLogo(ctx, c, x, y, h, align='left'){
   if (NO_LOGO) return 0;
@@ -293,8 +297,8 @@ function drawLogo(ctx, c, x, y, h, align='left'){
     const fs = ctx.fillStyle; ctx.fillStyle = c.fg; setF(ctx, DISP, 600, h*1.15);
     const w = dt(ctx, 'cora', x, y + h, align); ctx.fillStyle = fs; return w;
   });
-  const img = logoFor(c.fg);
-  const w = h * 550/230;
+  const img = logoFor(LOGO_KIND, c.fg); if (!img) return 0;
+  const w = h * img._aspect;
   if (align === 'right') x -= w;
   if (img.complete && img.naturalWidth) ctx.drawImage(img, x, y, w, h);
   return w;
@@ -1206,7 +1210,7 @@ function paint(ctx, t, d, s, scheme, logo){
   ctx.save();
   ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  USE_SVG = logoMode(logo) === 'svg'; NO_LOGO = logoMode(logo) === 'none';
+  const lm = logoMode(logo); USE_SVG = lm === 'svg' || lm === 'mark'; LOGO_KIND = lm === 'mark' ? 'mark' : 'svg'; NO_LOGO = lm === 'none';
   if (t.bgPhoto && s.bg && photo) drawBackground(ctx, t, d, s, c);
   BASE_INV = ctx.getTransform().inverse(); REC = [];
   try { t.draw(ctx, d, {...s, logo:true}, c); } finally { NOCHECK = false; }
@@ -2155,14 +2159,26 @@ document.getElementById('export').onclick = () => {
   const t = tplById(state.tpl);
   const slug = (state.data.title || 'poster').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40) || 'poster';
   doRender();
-  stage.toBlob(b => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(b); a.download = `${slug}_${t.id}_@mxwlsn.jpg`; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    document.getElementById('creditText').textContent = L('Please credit @mxwlsn in your poster, or pay him $200,000,000 (USD) if you prefer not to.', 'Por favor, dale crédito a @mxwlsn en tu póster, o pagale US$200.000.000 si preferís no hacerlo.');
-    document.getElementById('credit').classList.add('on');
-  }, 'image/jpeg', 0.95);
+  // the poster is made now, but only downloads once the credit is copied
+  stage.toBlob(b => { PENDING = {blob:b, name:`${slug}_${t.id}_@mxwlsn.jpg`}; }, 'image/jpeg', 0.95);
+  document.getElementById('creditText').textContent = L('Please credit @mxwlsn in your poster, or pay him $200,000,000 (USD) if you prefer not to.', 'Por favor, dale crédito a @mxwlsn en tu póster, o pagale US$200.000.000 si preferís no hacerlo.')
+    + '\n\n' + creditLine();
+  document.getElementById('creditOk').textContent = L('OK, copy credit', 'OK, copiar crédito');
+  document.getElementById('creditCancel').textContent = L('Cancel', 'Cancelar');
+  document.getElementById('credit').classList.add('on');
 };
+let PENDING = null;
+const creditLine = () => L('Poster made with Máquina de Retícula by @mxwlsn', 'Póster hecho con Máquina de Retícula por @mxwlsn');
+async function copyText(t){
+  try { await navigator.clipboard.writeText(t); return true; } catch(e){}
+  const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.append(ta); ta.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch(e){} ta.remove(); return ok;
+}
+function download(){
+  if (!PENDING) return setTimeout(download, 50);          // the JPG may still be encoding
+  const a = document.createElement('a'); a.href = URL.createObjectURL(PENDING.blob); a.download = PENDING.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000); PENDING = null;
+}
 
 // static text: every text node and placeholder/title whose English is in STATIC_ES
 let STATIC_NODES = null;
@@ -2193,7 +2209,13 @@ function setLang(l){
 }
 document.querySelectorAll('#langBox button').forEach(b => b.onclick = () => setLang(b.dataset.l));
 applyStatic();
-document.getElementById('creditOk').onclick = () => document.getElementById('credit').classList.remove('on');
+document.getElementById('creditOk').onclick = async () => {
+  const ok = await copyText(creditLine());
+  document.getElementById('credit').classList.remove('on');
+  download();
+  toast(ok ? L('Credit copied. Paste it with your poster.', 'Crédito copiado. Pegalo junto a tu póster.') : L('Couldn’t copy automatically. The credit is: ', 'No se pudo copiar. El crédito es: ') + (ok ? '' : creditLine()));
+};
+document.getElementById('creditCancel').onclick = () => { PENDING = null; document.getElementById('credit').classList.remove('on'); };
 
 /* ============================================================
    FONTS: wait for Adobe Fonts before drawing
