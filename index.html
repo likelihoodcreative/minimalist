@@ -23,6 +23,10 @@
   input[type=text]:focus,textarea:focus{outline:none;border-color:var(--fg)}
   .hint{font-size:11px;color:var(--mute);line-height:1.4;margin:4px 0 0}
   main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:14px;min-width:0}
+  #stageWrap{position:relative;display:flex;justify-content:center;max-width:100%}
+  #fixBtn{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);background:#f2f1ee;color:#111;border-color:#f2f1ee;padding:10px 18px}
+  #toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);max-width:520px;background:#111;color:#f2f1ee;padding:12px 16px;font-size:12px;line-height:1.45;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+  #toast.on{opacity:1}
   #stage{max-height:calc(100vh - 110px);max-width:100%;aspect-ratio:2160/2700;box-shadow:0 1px 0 var(--line),0 10px 40px rgba(0,0,0,.08)}
   .nav{display:flex;gap:10px;align-items:center}
   button{font:inherit;border:1px solid var(--fg);background:transparent;color:var(--fg);padding:7px 12px;cursor:pointer}
@@ -133,7 +137,7 @@
       <option value="hp5">Ilford HP5 Plus 400 (black and white)</option>
     </select></label>
     <label><span>Contrast <b id="v_contrast"></b></span><input type="range" id="s_contrast" min="-10" max="10" step="1"></label>
-    <label id="dimBox" style="display:none"><span>Dim behind text <b id="v_dim"></b></span><input type="range" id="s_dim" min="0" max="80" step="1"></label>
+    <label class="check" id="bgBox" style="display:none"><input type="checkbox" id="s_bg"> Photo as full-bleed background</label>
     <div id="magicBox" style="display:none">
       <p class="sec">Blurred section</p>
       <label><span>Film</span><select id="d_film">
@@ -153,7 +157,9 @@
   </aside>
 
   <main>
-    <canvas id="stage" width="2160" height="2700"></canvas>
+    <div id="stageWrap"><canvas id="stage" width="2160" height="2700"></canvas>
+      <button id="fixBtn" class="primary" style="display:none">Delete problems</button></div>
+    <div id="toast"></div>
     <div class="nav">
       <button id="prev" title="Previous layout (←)">←</button>
       <div id="tname"></div>
@@ -421,7 +427,7 @@ function makeFilm(img, f){
   }
   x.putImageData(d, 0, 0); return c;
 }
-let STAGE_SIDE = null;
+let STAGE_SIDE = null, PHOTO_HIDDEN = false, WAS_HIDDEN = false;
 let FRAMES = {}, REC_ID = null, STAGE_PHOTO = null, detail = {x:0.5, y:0.5};
 const HAS_FILTER = (() => { const c = document.createElement('canvas').getContext('2d'); c.filter = 'blur(2px)'; return c.filter === 'blur(2px)'; })();
 // largest scale before the photo is enlarged past its own pixels
@@ -523,7 +529,7 @@ const T = [];
 
 /* 1 — Stack */
 T.push({
-  id:'stack', min:['title','date'], name:'Stack', tags:'type only',
+  id:'stack', bgPhoto:true, min:['title','date'], name:'Stack', tags:'type only',
   fields:['title','subtitle','date','time','venue','address','lineup','contact','url','smallprint'],
   limits:{title:36, subtitle:30, lineup:3}, photo:false,
   defaults:{scale:100, weight:4, margin:70, offset:0, grid:false, scheme:'light'},
@@ -725,7 +731,7 @@ T.push({
 
 /* 4 — Workshop */
 T.push({
-  id:'workshop', min:['title','date'], name:'Workshop', tags:'type only · long body',
+  id:'workshop', bgPhoto:true, min:['title','date'], name:'Workshop', tags:'type only · long body',
   fields:['title','subtitle','body','lineup','date','time','venue','address','contact','url','smallprint'],
   limits:{title:30, subtitle:60, body:240, lineup:6}, photo:false,
   defaults:{scale:100, weight:4, margin:70, offset:0, grid:false, scheme:'light'},
@@ -782,6 +788,7 @@ T.push({
     const dl = (d.date || '').split('\n').filter(Boolean);
     let tlines = (d.time || '').includes('\n') ? d.time.split('\n') : (d.time || '').split(/\s*[–-]\s*/).filter(Boolean);
     if (tlines.length === 2) tlines = [tlines[0] + '–', tlines[1]];
+    else if (/ a /.test(d.time || '')){ const [t1, t2] = d.time.split(' a '); tlines = [t1 + ' a', t2]; }   // "12:30 a 17:30 hs" on two lines
     const ds = dl.length ? fitSize(ctx, DISP, 500, dl, () => X3 - M - 60, 150) : 150;
     setF(ctx, DISP, 500, ds);
     const dbot = vy - 66*CAP - 60;
@@ -832,7 +839,7 @@ T.push({
 
 /* 6 — Zürich */
 T.push({
-  id:'zurich', min:['title','date'], name:'Zürich', tags:'listings · type only',
+  id:'zurich', bgPhoto:true, min:['title','date'], name:'Zürich', tags:'listings · type only',
   fields:['title','subtitle','date','time','venue','lineup','smallprint'],
   limits:{title:24, subtitle:30, lineup:16}, photo:false,
   defaults:{scale:100, weight:5, margin:60, offset:0, grid:false, scheme:'dark'},
@@ -905,7 +912,7 @@ T.push({
 
 /* 8 — Dark photo */
 T.push({
-  id:'darkphoto', dims:true, min:['date','lineup'], name:'Dark photo', tags:'1 photo · names',
+  id:'darkphoto', min:['date','lineup'], name:'Dark photo', tags:'1 photo · names',
   fields:['title','date','time','venue','address','lineup','contact','url','smallprint'],
   limits:{title:40, lineup:3}, photo:true,
   defaults:{scale:100, weight:4, margin:80, offset:0, grid:false, scheme:'dark', zoom:100, px:50, py:50, film:'hp5'},
@@ -938,10 +945,12 @@ T.push({
         ops.push({t, x:xs(i) + lastW, y:y + 76, f:[DISP, 500, 56], align:'right', box:[xs(i) + lastW - tw, y + 76 - 56*CAP, xs(i) + lastW, y + 90]}); y += 40; }
       y += ns*0.12;
     });
-    drawPhoto(ctx, s, c, ph.x, ph.y, ph.w, ph.h, ph.x + ph.w/3);
-    // text over the photo: dim the photo towards the background so the type reads
-    const crosses = ops.some(o => o.box[0] < ph.x + ph.w && o.box[2] > ph.x && o.box[1] < ph.y + ph.h && o.box[3] > ph.y);
-    if (crosses && photo){ ctx.save(); ctx.globalAlpha = (s.dim ?? 45)/100; ctx.fillStyle = c.bg; ctx.fillRect(ph.x, ph.y, ph.w, ph.h); ctx.restore(); }
+    // names may overlap the outer 10% of the photo frame; any further in and the photo is taken out
+    const inner = {x:ph.x + ph.w*0.1, y:ph.y + ph.h*0.1, w:ph.w*0.8, h:ph.h*0.8};
+    const intrudes = ops.some(o => o.box[0] < inner.x + inner.w && o.box[2] > inner.x && o.box[1] < inner.y + inner.h && o.box[3] > inner.y);
+    if (!intrudes) drawPhoto(ctx, s, c, ph.x, ph.y, ph.w, ph.h, ph.x + ph.w/3);
+    else if (REC_ID) FRAMES[REC_ID] = {...ph, split:ph.x + ph.w/3};
+    if (ctx.canvas === stage) PHOTO_HIDDEN = intrudes && !!photo;
     ctx.fillStyle = c.fg;
     ops.forEach(o => { setF(ctx, ...o.f); dt(ctx, o.t, o.x, o.y, o.align || 'left'); });
     // address block
@@ -963,7 +972,7 @@ T.push({
 
 /* 9 — Modular grid */
 T.push({
-  id:'modular', min:['title','date'], name:'Modular grid', tags:'type only · cells',
+  id:'modular', bgPhoto:true, min:['title','date'], name:'Modular grid', tags:'type only · cells',
   fields:['title','subtitle','date','time','body','venue','address','lineup','smallprint'],
   limits:{title:40, subtitle:40, body:220, lineup:2}, photo:false,
   defaults:{scale:100, weight:6, margin:40, offset:0, grid:true, scheme:'light'},
@@ -1073,6 +1082,7 @@ function paint(ctx, t, d, s, scheme, logo){
   ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   USE_SVG = !!logo;
+  if (t.bgPhoto && s.bg && photo) drawBackground(ctx, t, d, s, c);
   BASE_INV = ctx.getTransform().inverse(); REC = [];
   try { t.draw(ctx, d, {...s, logo:true}, c); } finally { NOCHECK = false; }
   const issues = findBreaks(REC, s.margin);
@@ -1080,19 +1090,61 @@ function paint(ctx, t, d, s, scheme, logo){
   ctx.restore();
   return issues;
 }
+// Background photo: cover the whole poster, then lay just enough background colour over it
+// that the worst spot under any line of text still reads at 4.5:1 contrast.
+const SCRATCH = document.createElement('canvas').getContext('2d');
+const lin = v => { v /= 255; return v <= 0.03928 ? v/12.92 : Math.pow((v + 0.055)/1.055, 2.4); };
+const lum = (r, g, b) => 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b);
+const hexRGB = h => [1,3,5].map(i => parseInt(h.slice(i, i+2), 16));
+const ratio = (a, b) => (Math.max(a, b) + 0.05)/(Math.min(a, b) + 0.05);
+function drawBackground(ctx, t, d, s, c){
+  // 1. where will the text go? draw the layout once off-screen and keep its text boxes
+  const saveRec = REC, saveInv = BASE_INV, saveSvg = USE_SVG;
+  SCRATCH.setTransform(1, 0, 0, 1, 0, 0); BASE_INV = new DOMMatrix(); REC = [];
+  try { t.draw(SCRATCH, d, {...s, logo:true}, c); } catch(e){} finally { NOCHECK = false; }
+  const boxes = REC; REC = saveRec; BASE_INV = saveInv; USE_SVG = saveSvg;
+  // 2. the photo, full bleed, with drag and zoom
+  const iw = photo.naturalWidth, ih = photo.naturalHeight, b0 = Math.max(W/iw, H/ih);
+  const k = b0*(s.zoom/100), dw = iw*k, dh = ih*k, dx = (W - dw)*(s.px/100), dy = (H - dh)*(s.py/100);
+  ctx.save(); photoFilter(ctx, s); ctx.drawImage(photoSrc(s), dx, dy, dw, dh); ctx.restore();
+  if (ctx.canvas === stage) STAGE_PHOTO = {x:0, y:0, w:W, h:H, dw, dh};
+  // 3. sample the photo under the text at low resolution
+  let a = 0.55;
+  try {
+    const A = document.createElement('canvas'); A.width = 216; A.height = 270;
+    const ax = A.getContext('2d'); ax.scale(0.1, 0.1); photoFilter(ax, s); ax.drawImage(photoSrc(s), dx, dy, dw, dh);
+    const px = ax.getImageData(0, 0, 216, 270).data;
+    const fg = hexRGB(c.fg), bg = hexRGB(c.bg), Lf = lum(...fg), light = Lf > lum(...bg);
+    const samples = [];
+    boxes.forEach(b => {
+      for (let yy = Math.max(0, Math.floor(b.y0/10)); yy < Math.min(270, Math.ceil(b.y1/10)); yy++)
+        for (let xx = Math.max(0, Math.floor(b.x0/10)); xx < Math.min(216, Math.ceil(b.x1/10)); xx++){ const i = (yy*216 + xx)*4; samples.push([px[i], px[i+1], px[i+2]]); }
+    });
+    if (samples.length){
+      // the hardest pixels: brightest under light text, darkest under dark text (ignore the top 3% as noise)
+      samples.sort((p, q) => lum(...p) - lum(...q));
+      const worst = samples[light ? Math.floor(samples.length*0.97) : Math.floor(samples.length*0.03)];
+      const ok = al => ratio(Lf, lum(...worst.map((v, j) => v*(1 - al) + bg[j]*al))) >= 4.5;
+      let lo = 0, hi = 0.95;
+      if (ok(0)) hi = 0; else for (let it = 0; it < 14; it++){ const mid = (lo + hi)/2; if (ok(mid)) hi = mid; else lo = mid; }
+      a = hi;
+    } else a = 0;
+  } catch(e){ /* the photo can't be read (another site): fall back to a fixed dim */ }
+  if (a > 0){ ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+}
 // a layout "breaks" when text runs past the margins or two pieces of text touch
 const short = t => (t.length > 34 ? t.slice(0, 32).trim() + '…' : t);
 function findBreaks(boxes, M){
   const out = [], tol = 6, seen = new Set();
   for (const b of boxes){
     if (b.x0 < M - tol || b.x1 > W - M + tol || b.y0 < M - tol || b.y1 > H - M + tol){
-      const k = 'm' + b.t; if (!seen.has(k)){ seen.add(k); out.push(`“${short(b.t)}” runs past the margin.`); }
+      const k = 'm' + b.t; if (!seen.has(k)){ seen.add(k); out.push({msg:`“${short(b.t)}” runs past the margin.`, texts:[b.t]}); }
     }
   }
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++){
     const a = boxes[i], b = boxes[j];
     if (a.x0 < b.x1 - tol && b.x0 < a.x1 - tol && a.y0 < b.y1 - tol && b.y0 < a.y1 - tol){
-      const k = a.t + '|' + b.t; if (!seen.has(k)){ seen.add(k); out.push(`“${short(a.t)}” runs into “${short(b.t)}”.`); }
+      const k = a.t + '|' + b.t; if (!seen.has(k)){ seen.add(k); out.push({msg:`“${short(a.t)}” runs into “${short(b.t)}”.`, texts:[a.t, b.t]}); }
     }
   }
   return out;
@@ -1101,13 +1153,16 @@ const BROKEN = {};
 let raf = 0;
 function render(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(doRender); }
 function doRender(){
-  STAGE_PHOTO = null; STAGE_SIDE = null;
+  STAGE_PHOTO = null; STAGE_SIDE = null; PHOTO_HIDDEN = false;
   const d = parsed(), t = tplById(state.tpl), s = settingsFor(t);
   const scheme = state.scheme[t.id] || t.defaults.scheme;
   const issues = paint(stage.getContext('2d'), t, d, s, scheme, state.logo);
   BROKEN[t.id] = issues;
   if (issues.length) drawBroken(stage.getContext('2d'), t, issues);
   document.getElementById('export').disabled = issues.length > 0;
+  document.getElementById('fixBtn').style.display = issues.length ? '' : 'none';
+  if (PHOTO_HIDDEN && !WAS_HIDDEN) toast('The photo is hidden: the names run more than 10% into the photo frame. Shorten or remove a name, or lower the headline size, and it comes back.');
+  WAS_HIDDEN = PHOTO_HIDDEN;
   renderThumbs(d);
   renderUI(t, s, scheme, d);
   document.getElementById('dtPreview').textContent = [d.date, d.time].filter(Boolean).join(' · ');
@@ -1122,12 +1177,53 @@ function drawBroken(ctx, t, issues){
   wrap(ctx, `${t.name} breaks with this text`, w).forEach(l => { dt(ctx, l, M, y); y += 120; });
   y += 60;
   setF(ctx, TEXT, 500, 54);
-  issues.slice(0, 6).forEach(msg => { wrap(ctx, msg, w).forEach(l => { dt(ctx, l, M, y); y += 72; }); y += 24; });
+  issues.slice(0, 6).forEach(({msg}) => { wrap(ctx, msg, w).forEach(l => { dt(ctx, l, M, y); y += 72; }); y += 24; });
   if (issues.length > 6){ dt(ctx, `and ${issues.length - 6} more.`, M, y); y += 96; }
   y += 60;
   ctx.fillStyle = '#9a9a96';
-  wrap(ctx, 'Shorten that text, lower the headline size, or pick another layout. Layouts that fit your text are shown in full on the right. Export is off until this is fixed.', w).forEach(l => { dt(ctx, l, M, y); y += 72; });
+  wrap(ctx, 'Shorten that text, lower the headline size, or pick another layout. Layouts that fit your text are shown in full on the right. Export is off until this is fixed. Delete problems clears the text causing it; Restore my text brings it back.', w).forEach(l => { dt(ctx, l, M, y); y += 72; });
   ctx.restore();
+}
+let toastT = 0;
+function toast(msg){ const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 6000); }
+// which field a piece of drawn text came from
+const PRIORITY = ['title','date','subtitle','venue','lineup','address','time','body','smallprint','contact','url'];
+function fieldOfText(txt, d){
+  const n = x => (x || '').toLowerCase().replace(/[()\s]+/g, ' ').trim();
+  const q = n(txt); if (!q || q === 'cora') return null;
+  for (const f of PRIORITY){
+    if (f === 'lineup'){ if (d.lineup.some(r => n(r.name + ' ' + r.detail + ' por').includes(q) || n(r.detail + ' por ' + r.name).includes(q) || q.includes(n(r.name)) && r.name)) return f; continue; }
+    const v = n(d[f]); if (v && (v.includes(q) || q.includes(v))) return f;
+  }
+  return null;
+}
+function clearField(f, txt){
+  if (f === 'date'){ state.dh.from = ''; state.dh.to = ''; return; }
+  if (f === 'time'){ state.dh.h1 = ''; state.dh.h2 = ''; return; }
+  if (f === 'lineup'){
+    const n = x => (x || '').toLowerCase();
+    const rows = getRows(); const i = rows.findIndex(r => r.name && (n(txt).includes(n(r.name)) || n(r.name).includes(n(txt)) || n(txt).includes(n(r.detail))));
+    if (i >= 0) rows.splice(i, 1); else rows.length = 0;
+    state.data.lineup = rows.map(r => r.name + ' | ' + r.detail).join('\n'); return;
+  }
+  state.data[f] = '';
+}
+function deleteProblems(){
+  if (!backup) backup = {data:{...state.data}, dh:{...state.dh}};
+  const gone = [];
+  for (let k = 0; k < 15; k++){
+    doRender();
+    const iss = BROKEN[state.tpl] || []; if (!iss.length) break;
+    const d = parsed();
+    const cands = iss.flatMap(i => i.texts.map(tx => ({tx, f:fieldOfText(tx, d)}))).filter(x => x.f);
+    if (!cands.length) break;
+    cands.sort((a, b) => PRIORITY.indexOf(b.f) - PRIORITY.indexOf(a.f));   // drop the least important first
+    clearField(cands[0].f, cands[0].tx); gone.push(LABELS[cands[0].f]);
+  }
+  syncForm(); save(); render();
+  document.getElementById('exRestore').style.display = '';
+  document.getElementById('exNote').textContent = gone.length ? `Deleted to fix the layout: ${[...new Set(gone)].join(', ')}.` : 'Nothing could be deleted automatically. Shorten the text named on the poster.';
+  toast(gone.length ? `Deleted: ${[...new Set(gone)].join(', ')}. Restore my text brings it back.` : 'Nothing could be deleted automatically.');
 }
 function renderThumbs(d){
   const box = document.getElementById('thumbs');
@@ -1186,9 +1282,9 @@ function markFields(t, d){
     tag.textContent = txt; tag.classList.toggle('over', over);
   }
   const pt = document.getElementById('photoTag');
-  pt.textContent = t.photo ? '' : t.photoOptional ? `optional in ${t.name}` : `not in ${t.name}`;
+  pt.textContent = t.photo ? '' : t.photoOptional ? `optional in ${t.name}` : t.bgPhoto ? `optional background in ${t.name}` : `not in ${t.name}`;
   document.getElementById('photoHead').nextElementSibling && ['photo','magic','clearPhoto','nextPh'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.closest('.row, input') && el.classList.toggle('na', !t.photo && !t.photoOptional);
+    const el = document.getElementById(id); if (el) el.closest('.row, input') && el.classList.toggle('na', !t.photo && !t.photoOptional && !t.bgPhoto);
   });
 }
 function renderUI(t, s, scheme, d){
@@ -1200,7 +1296,7 @@ function renderUI(t, s, scheme, d){
   const msgs = [];
   if (r.drops.length) msgs.push(`This layout doesn't show: ${r.drops.join(', ')}.`);
   if (r.over.length) msgs.push(`This layout can't fit: ${r.over.join(', ')}.`);
-  (BROKEN[t.id] || []).slice(0, 3).forEach(m => msgs.push(m));
+  (BROKEN[t.id] || []).slice(0, 3).forEach(m => msgs.push(m.msg));
   if (r.notes.length) msgs.push(r.notes.join(', ') + '.');
   document.getElementById('warn').textContent = msgs.join(' ');
   document.querySelectorAll('#schemes button').forEach(b => b.classList.toggle('on', b.dataset.s === scheme));
@@ -1209,8 +1305,8 @@ function renderUI(t, s, scheme, d){
   set('weight', s.weight, WEIGHT_NAMES[WEIGHTS[s.weight]]);
   set('offset', s.offset, s.offset + 'px');
   document.getElementById('s_film').value = filmOf(s);
-  document.getElementById('dimBox').style.display = t.dims ? '' : 'none';
-  document.getElementById('s_dim').value = s.dim ?? 45; document.getElementById('v_dim').textContent = (s.dim ?? 45) + '%';
+  document.getElementById('bgBox').style.display = t.bgPhoto ? '' : 'none';
+  document.getElementById('s_bg').checked = !!s.bg;
   // Magic fit: one set of controls per section
   const mg = !!(s.magic && t.photo);
   document.getElementById('magicBox').style.display = mg ? '' : 'none';
@@ -1229,7 +1325,7 @@ function renderUI(t, s, scheme, d){
   }
   set('contrast', conOf(s), (conOf(s) > 0 ? '+' : '') + conOf(s));
   set('zoom', s.zoom, s.zoom + '%'); set('px', s.px); set('py', s.py);
-  const usesPhoto = t.photo;
+  const usesPhoto = t.photo || !!(t.bgPhoto && s.bg);
   const frz = FRAMES[t.id];
   document.getElementById('s_zoom').max = maxZoom(frz && s.magic ? magicParts(frz.x, frz.y, frz.w, frz.h, frz.split).main : frz);
   const mb = document.getElementById('magic'); mb.classList.toggle('on', !!s.magic); mb.disabled = !usesPhoto || !photo; mb.textContent = s.magic ? 'Magic fit: on' : 'Magic fit';
@@ -1334,6 +1430,7 @@ function syncForm(){
   drawRows();
   syncFmtOptions();
 }
+document.getElementById('fixBtn').onclick = deleteProblems;
 document.getElementById('exOpt').onclick = () => applyExample('opt');
 document.getElementById('exMax').onclick = () => applyExample('max');
 document.getElementById('exMin').onclick = () => applyExample('min');
@@ -1341,9 +1438,10 @@ document.getElementById('exRestore').onclick = () => {
   if (backup){ state.data = backup.data; state.dh = backup.dh; backup = null; syncForm(); save(); render(); }
   document.getElementById('exRestore').style.display = 'none'; document.getElementById('exNote').textContent = '';
 };
-['scale','weight','offset','zoom','px','py','contrast','dim'].forEach(k => {
+['scale','weight','offset','zoom','px','py','contrast'].forEach(k => {
   document.getElementById('s_' + k).addEventListener('input', e => setS(k, +e.target.value));
 });
+document.getElementById('s_bg').addEventListener('change', e => setS('bg', e.target.checked));
 document.getElementById('s_film').addEventListener('change', e => { setS('film', e.target.value); });
 document.getElementById('d_film').addEventListener('change', e => setS('dfilm', e.target.value));
 document.getElementById('d_contrast').addEventListener('input', e => setS('dcontrast', +e.target.value));
