@@ -100,6 +100,7 @@
     <h1>Minimalist</h1>
     <div class="fontstate" id="fontState">Loading fonts…</div>
 
+    <div class="row" style="margin-top:18px"><button id="startAgain">Start again</button></div>
     <h2>Brief</h2>
     <div id="aiBanner" class="banner" style="display:none">
       <span id="aiBannerText">I can help organise your information here if you’re running the latest Chrome with Gemini Nano, Chrome’s built-in AI, installed.</span>
@@ -1679,6 +1680,20 @@ async function ingestBrief(text){
     (fits.length ? `Fits ${fits.join(', ')}; showing ${best.name}.` : `No layout fits all of it; showing ${best.name}, the closest. Shorten what it flags.`) + (past ? ' The date in the brief has already passed.' : '') + ' Check the fields below.';
   document.getElementById('exRestore').style.display = '';
 }
+// Start again: empty every field, the brief and the photo; layout settings stay. Restore my text undoes it.
+document.getElementById('startAgain').onclick = () => {
+  backup = {data:{...state.data}, dh:{...state.dh}};
+  state.data = {title:'', subtitle:'', venue:'', address:'', lineup:'', body:'', contact:'', url:'', smallprint:''};
+  state.dh = {...state.dh, from:'', to:'', h1:'', m1:'00', h2:'', m2:'00'};
+  document.getElementById('briefText').value = ''; grow(document.getElementById('briefText'));
+  document.getElementById('briefNote').textContent = '';
+  document.getElementById('titleIdeas').style.display = 'none';
+  document.getElementById('clearPhoto').click();
+  syncForm(); save(); render();
+  document.getElementById('exRestore').style.display = '';
+  document.getElementById('exNote').textContent = 'Everything cleared. Restore my text brings your text back.';
+  toast('Cleared. Restore my text, under the example buttons, brings your text back.');
+};
 document.getElementById('briefGo').onclick = () => ingestBrief(document.getElementById('briefText').value);
 document.getElementById('briefFileBtn').onclick = () => document.getElementById('briefFile').click();
 document.getElementById('briefFile').addEventListener('change', async e => {
