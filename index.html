@@ -911,7 +911,6 @@ T.push({
   draw(ctx, d, s, c){
     const M = s.margin, CW = W - 2*M, wt = WEIGHTS[s.weight];
     const ph = {x:W*0.4, y:H*0.5, w:W - M - W*0.4, h:H*0.31};
-    drawPhoto(ctx, s, c, ph.x, ph.y, ph.w, ph.h, ph.x + ph.w/3);
     ctx.fillStyle = c.fg;
     // date
     const dl = (d.date || '').split('\n').filter(Boolean);
@@ -927,13 +926,23 @@ T.push({
     const all = entries.flatMap((e, i) => e.name.split(/\s+/).map(w => ({w, i})));
     const ns = fitSize(ctx, DISP, wt, all.map(a => a.w), k => W - M - xs(all[k].i), ns0);
     y += ns*0.55 + s.offset;
+    // lay the names out first, so we know whether they cross the photo
+    const ops = [];
     entries.forEach((e, i) => {
       const ws = e.name.split(/\s+/);
       let lastW = 0;
-      ws.forEach(w => { y += ns*0.86; setF(ctx, DISP, wt, ns); ctx.fillStyle = c.fg; lastW = dt(ctx, w, xs(i), y); });
-      if (e.detail){ setF(ctx, DISP, 500, 56); dt(ctx, '(' + e.detail + ')', xs(i) + lastW, y + 76, 'right'); y += 40; }
+      setF(ctx, DISP, wt, ns);
+      ws.forEach(w => { y += ns*0.86; lastW = mw(ctx, w); ops.push({t:w, x:xs(i), y, f:[DISP, wt, ns], box:[xs(i), y - ns*CAP, xs(i) + lastW, y + ns*0.2]}); });
+      if (e.detail){ setF(ctx, DISP, 500, 56); const t = '(' + e.detail + ')', tw = mw(ctx, t);
+        ops.push({t, x:xs(i) + lastW, y:y + 76, f:[DISP, 500, 56], align:'right', box:[xs(i) + lastW - tw, y + 76 - 56*CAP, xs(i) + lastW, y + 90]}); y += 40; }
       y += ns*0.12;
     });
+    drawPhoto(ctx, s, c, ph.x, ph.y, ph.w, ph.h, ph.x + ph.w/3);
+    // text over the photo: dim the photo towards the background so the type reads
+    const crosses = ops.some(o => o.box[0] < ph.x + ph.w && o.box[2] > ph.x && o.box[1] < ph.y + ph.h && o.box[3] > ph.y);
+    if (crosses && photo){ ctx.save(); ctx.globalAlpha = 0.45; ctx.fillStyle = c.bg; ctx.fillRect(ph.x, ph.y, ph.w, ph.h); ctx.restore(); }
+    ctx.fillStyle = c.fg;
+    ops.forEach(o => { setF(ctx, ...o.f); dt(ctx, o.t, o.x, o.y, o.align || 'left'); });
     // address block
     setF(ctx, DISP, 500, 62);
     let ay = ph.y + ph.h + 110;
