@@ -1043,13 +1043,8 @@ T.push({
     const M = s.margin, wt = WEIGHTS[s.weight];
     const X = [M, W/2, W - M], Y = [1,2,3,4,5].map(k => H*k/6);
     const gut = 40, colW = W/2 - M - gut/2, RX = W/2 + gut/2;
-    // "CHARLA POR ANNA ROTH" only when the detail is an activity; handles and roles go after the name
-    const modLine = r => {
-      if (!r.detail) return up(r.name);
-      if (/^@/.test(r.detail)) return up(r.name) + ' ' + r.detail.toLowerCase();
-      if (/^(en di[aá]logo|en conversaci[oó]n|invitad|curadur|host|anfitri)/i.test(r.detail) || !r.name) return up([r.name, r.detail].filter(Boolean).join(', '));
-      return up(r.detail + ' por ' + r.name);
-    };
+    // name, then its detail after a slash, as typed: MECHA ROMAN / Chef
+    const modLine = r => [up(r.name), r.detail].filter(Boolean).join(' / ');
     const blocks = [up(d.title), up(d.subtitle), ...d.lineup.map(modLine)].filter(Boolean);
     // one size for all headline blocks
     let size = Math.round(170*s.scale/100);
