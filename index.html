@@ -114,6 +114,12 @@
     <h2>Photo</h2>
     <input type="file" id="photo" accept="image/*">
     <div class="row" style="margin-top:8px"><button id="magic">Magic fit</button><button id="clearPhoto">Remove photo</button></div>
+    <label style="margin-top:12px"><span>Film</span><select id="s_film">
+      <option value="none">None</option>
+      <option value="portra">Kodak Portra 400</option>
+      <option value="hp5">Ilford HP5 Plus 400 (black and white)</option>
+    </select></label>
+    <label><span>Contrast <b id="v_contrast"></b></span><input type="range" id="s_contrast" min="-50" max="50" step="1"></label>
     <div id="photoName"></div>
     <div class="row" style="margin-top:6px"><button id="nextPh" style="display:none">Next placeholder photo</button></div>
     <p class="hint">Drag the photo on the poster to move it, scroll or pinch to zoom.</p>
@@ -152,12 +158,6 @@
     <label><span>Zoom <b id="v_zoom"></b></span><input type="range" id="s_zoom" min="100" max="300" step="1"></label>
     <label><span>Horizontal <b id="v_px"></b></span><input type="range" id="s_px" min="0" max="100" step="1"></label>
     <label><span>Vertical <b id="v_py"></b></span><input type="range" id="s_py" min="0" max="100" step="1"></label>
-    <label><span>Film</span><select id="s_film">
-      <option value="none">None</option>
-      <option value="portra">Kodak Portra 400</option>
-      <option value="hp5">Ilford HP5 Plus 400 (black and white)</option>
-      <option value="bw">Plain black and white</option>
-    </select></label>
     <div class="row" style="margin-top:14px"><button id="reset">Reset layout</button></div>
   </aside>
 </div>
@@ -326,13 +326,30 @@ function showPhotoName(){
 }
 
 /* film looks, made once per photo and cached */
-function filmOf(s){ return s.film || (s.bw ? 'bw' : 'none'); }
+function filmOf(s){ const f = s.film || (s.bw ? 'hp5' : 'none'); return f === 'bw' ? 'hp5' : f; }
 function filmSrc(s){
   const f = filmOf(s);
   if (f === 'none') return photo;
   photo._films = photo._films || {};
   return photo._films[f] || (photo._films[f] = makeFilm(photo, f));
 }
+function photoSrc(s){
+  const src = filmSrc(s), c = s.contrast || 0;
+  if (!c || HAS_FILTER) return src;
+  const key = filmOf(s) + '|' + c;
+  photo._con = photo._con || new Map();
+  if (!photo._con.has(key)){
+    const cv = document.createElement('canvas'); cv.width = src.width || src.naturalWidth; cv.height = src.height || src.naturalHeight;
+    const x = cv.getContext('2d'); x.drawImage(src, 0, 0);
+    const d = x.getImageData(0, 0, cv.width, cv.height), p = d.data, k = 1 + c/100;
+    for (let i = 0; i < p.length; i += 4) for (let j = 0; j < 3; j++) p[i+j] = Math.max(0, Math.min(255, (p[i+j] - 128)*k + 128));
+    x.putImageData(d, 0, 0);
+    photo._con.set(key, cv);
+    if (photo._con.size > 3) photo._con.delete(photo._con.keys().next().value);
+  }
+  return photo._con.get(key);
+}
+function photoFilter(ctx, s){ if (HAS_FILTER && s.contrast) ctx.filter = `contrast(${1 + s.contrast/100})`; }
 function makeFilm(img, f){
   const w = img.naturalWidth, h = img.naturalHeight;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -387,10 +404,11 @@ function maxZoom(r){ if (!photo || !r) return 300; const b = baseScale(r.w, r.h)
 function blurred(ctx, src, sx, sy, sw, sh, x, y, w, h, radius){
   if (HAS_FILTER){
     const k = Math.abs(ctx.getTransform().a) || 1;
-    ctx.filter = `blur(${Math.max(0.5, radius*k)}px)`;
+    const prev = ctx.filter;
+    ctx.filter = (prev && prev !== 'none' ? prev + ' ' : '') + `blur(${Math.max(0.5, radius*k)}px)`;
     const pad = radius*2;            // draw past the edges so the blur has no soft border
     ctx.drawImage(src, sx, sy, sw, sh, x - pad, y - pad, w + pad*2, h + pad*2);
-    ctx.filter = 'none';
+    ctx.filter = prev;
   } else {                           // fallback: scale down and back up
     const t = document.createElement('canvas');
     t.width = Math.max(2, Math.round(w/radius)); t.height = Math.max(2, Math.round(h/radius));
@@ -409,7 +427,8 @@ function drawPhoto(ctx, s, c, x, y, w, h){
     ml.forEach((l, i) => dt(ctx, l, x + w/2, y + h/2 + 14 + (i - (ml.length - 1)/2)*52, 'center')); });
     ctx.restore(); return;
   }
-  const src = filmSrc(s);
+  const src = photoSrc(s);
+  photoFilter(ctx, s);
   const iw = photo.naturalWidth, ih = photo.naturalHeight;
   if (s.magic){
     // whole photo on the left (or top), the rest filled with a blurred 3x crop of a detail
@@ -442,7 +461,7 @@ function drawPhoto(ctx, s, c, x, y, w, h){
 function drawWhole(ctx, s, x, y, w, h){
   const iw = photo.naturalWidth, ih = photo.naturalHeight;
   const k = Math.min(w/iw, h/ih, 1), dw = iw*k, dh = ih*k;
-  ctx.drawImage(filmSrc(s), x + (w - dw)/2, y + (h - dh)/2, dw, dh);
+  ctx.save(); photoFilter(ctx, s); ctx.drawImage(photoSrc(s), x + (w - dw)/2, y + (h - dh)/2, dw, dh); ctx.restore();
 }
 /* ---------- grid ---------- */
 function gridLines(ctx, c, xs, ys){
@@ -1086,12 +1105,13 @@ function renderUI(t, s, scheme, d){
   set('weight', s.weight, WEIGHT_NAMES[WEIGHTS[s.weight]]);
   set('offset', s.offset, s.offset + 'px');
   document.getElementById('s_film').value = filmOf(s);
+  set('contrast', s.contrast || 0, (s.contrast > 0 ? '+' : '') + (s.contrast || 0));
   set('zoom', s.zoom, s.zoom + '%'); set('px', s.px); set('py', s.py);
   const usesPhoto = t.photo;
   document.getElementById('s_zoom').max = maxZoom(FRAMES[t.id]);
   const mb = document.getElementById('magic'); mb.classList.toggle('on', !!s.magic); mb.disabled = !usesPhoto || !photo; mb.textContent = s.magic ? 'Magic fit: on' : 'Magic fit';
   ['s_zoom','s_px','s_py'].forEach(id => document.getElementById(id).disabled = !usesPhoto || !!s.magic);
-  document.getElementById('s_film').disabled = !usesPhoto && !t.photoOptional;
+  document.getElementById('s_film').disabled = document.getElementById('s_contrast').disabled = !usesPhoto && !t.photoOptional;
   document.getElementById('logoOn').checked = state.logo;
 }
 
@@ -1180,7 +1200,7 @@ document.getElementById('exRestore').onclick = () => {
   if (backup){ state.data = backup.data; state.dh = backup.dh; backup = null; syncForm(); save(); render(); }
   document.getElementById('exRestore').style.display = 'none'; document.getElementById('exNote').textContent = '';
 };
-['scale','weight','offset','zoom','px','py'].forEach(k => {
+['scale','weight','offset','zoom','px','py','contrast'].forEach(k => {
   document.getElementById('s_' + k).addEventListener('input', e => setS(k, +e.target.value));
 });
 document.getElementById('s_film').addEventListener('change', e => { setS('film', e.target.value); });
