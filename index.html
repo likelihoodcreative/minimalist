@@ -24,7 +24,10 @@
   .hint{font-size:11px;color:var(--mute);line-height:1.4;margin:4px 0 0}
   main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;gap:14px;min-width:0}
   #stageWrap{position:relative;display:flex;justify-content:center;max-width:100%}
-  #fixBtn{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);background:#f2f1ee;color:#111;border-color:#f2f1ee;padding:10px 18px}
+  #fixBar{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);display:flex;gap:10px}
+  #fixBtn{background:#f2f1ee;color:#111;border-color:#f2f1ee;padding:10px 18px}
+  #showAnyway{background:transparent;color:#f2f1ee;border-color:#f2f1ee;padding:10px 18px}
+  #needFix{border:0;padding:7px 4px;text-decoration:underline;font-size:12px}
   #toast{position:fixed;top:18px;left:50%;transform:translateX(-50%);max-width:520px;background:#111;color:#f2f1ee;padding:12px 16px;font-size:12px;line-height:1.45;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
   #toast.on{opacity:1}
   #stage{max-height:calc(100vh - 110px);max-width:100%;aspect-ratio:2160/2700;box-shadow:0 1px 0 var(--line),0 10px 40px rgba(0,0,0,.08)}
@@ -187,13 +190,14 @@
 
   <main>
     <div id="stageWrap"><canvas id="stage" width="2160" height="2700"></canvas>
-      <button id="fixBtn" class="primary" style="display:none">Delete problems</button></div>
+      <div id="fixBar" style="display:none"><button id="fixBtn" class="primary">Delete problems</button><button id="showAnyway">Show me anyway</button></div></div>
     <div id="toast"></div>
     <div class="nav">
       <button id="prev" title="Previous layout (←)">←</button>
       <div id="tname"></div>
       <button id="next" title="Next layout (→)">→</button>
       <button class="primary" id="export">Export JPG</button>
+      <button id="needFix" style="display:none">Delete problems to download</button>
     </div>
   </main>
 
@@ -1009,7 +1013,7 @@ T.push({
       ws.forEach((w, wi) => {
         setF(ctx, DISP, wt, ns); const k = ink(w);
         const lead = base === null ? y + ns*0.86 : base + ns*0.86 + (wi === 0 ? ns*0.12 : 0);
-        base = Math.max(lead, bottom === null ? lead : bottom + gap + k.asc);
+        base = Math.max(lead, bottom === null ? lead : bottom + (wi === 0 ? ns*0.28 : gap) + k.asc);   // more air between people than within a name
         bottom = base + k.desc; lastInk = k.w;
         ops.push({t:w, x:xs(i), y:base, f:[DISP, wt, ns], box:[xs(i), base - ns*CAP, xs(i) + k.w, base + k.desc]});
       });
@@ -1240,10 +1244,12 @@ function doRender(){
   const scheme = state.scheme[t.id] || t.defaults.scheme;
   const issues = paint(stage.getContext('2d'), t, d, s, scheme, state.logo);
   BROKEN[t.id] = issues;
-  if (issues.length) drawBroken(stage.getContext('2d'), t, issues);
+  if (!issues.length || state.tpl !== SHOW_FOR) SHOW_FOR = null;
+  if (issues.length && !SHOW_FOR) drawBroken(stage.getContext('2d'), t, issues);
   const ex = document.getElementById('export'); ex.classList.toggle('locked', issues.length > 0);
   ex.dataset.why = issues.length ? `Export is off: ${issues[0].msg} Fix it, or press Delete problems.` : '';
-  document.getElementById('fixBtn').style.display = issues.length ? '' : 'none';
+  document.getElementById('fixBar').style.display = issues.length && !SHOW_FOR ? '' : 'none';
+  document.getElementById('needFix').style.display = issues.length && SHOW_FOR ? '' : 'none';
   if (PHOTO_HIDDEN && !WAS_HIDDEN) toast('The photo is hidden: the names run more than 10% into the photo frame. Shorten or remove a name, or lower the headline size, and it comes back.');
   WAS_HIDDEN = PHOTO_HIDDEN;
   renderThumbs(d);
@@ -1286,6 +1292,7 @@ document.addEventListener('paste', e => {
   const add = (e.clipboardData.getData('text') || '').length, sel = (el.selectionEnd ?? 0) - (el.selectionStart ?? 0);
   if (el.value.length - sel + add > el.maxLength) deny(el.dataset.limit + ' The rest of what you pasted was cut.');
 });
+let SHOW_FOR = null;   // layout the user chose to see despite problems (export stays off)
 let toastT = 0;
 function toast(msg){ const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 6000); }
 // which field a piece of drawn text came from
@@ -1875,6 +1882,8 @@ function syncForm(){
   syncFmtOptions();
 }
 document.getElementById('fixBtn').onclick = deleteProblems;
+document.getElementById('needFix').onclick = deleteProblems;
+document.getElementById('showAnyway').onclick = () => { SHOW_FOR = state.tpl; render(); toast('Showing the layout with its problems. Export stays off until they are fixed.'); };
 document.getElementById('exOpt').onclick = () => applyExample('opt');
 document.getElementById('exMax').onclick = () => applyExample('max');
 document.getElementById('exMin').onclick = () => applyExample('min');
