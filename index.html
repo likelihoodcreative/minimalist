@@ -1475,6 +1475,8 @@ function nextDate(d, m, y){
 function to24(h, mi, ap){ h = +h; mi = mi ? +mi : 0; if (ap){ ap = ap.toLowerCase(); if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0; } return [pad2(h), pad2(Math.round(mi/5)*5 % 60)]; }
 function parseBrief(text){
   const out = {data:{}, dh:{}, notes:[]};
+  // markdown links and emphasis from copied posts: [@name](https://…) → @name
+  text = text.replace(/\[([^\]]+)\]\((?:[^)\s]+)\)/g, '$1').replace(/(\*\*|__)(.*?)\1/g, '$2');
   let lines = text.replace(/\r/g, '').split('\n').map(l => l.trim());
   const used = new Set();
   // date: "11 Abril", "11 de abril de 2027", "18 al 24 de junio", "11/04"
@@ -1523,9 +1525,15 @@ function parseBrief(text){
   const rest = free.filter(x => !used.has(x.i));
   // credits ("Gracias a…", "Thanks to…", lines of @handles) become small print
   const credit = rest.find(x => /^(gracias|thanks|thank you|con el apoyo|presentado por|presented by|curated by|curado por)\b/i.test(x.l) || (x.l.match(/@\w+/g) || []).length >= 2);
-  if (credit){ out.data.smallprint = credit.l; used.add(credit.i); }
+  if (credit){
+    out.data.smallprint = credit.l; used.add(credit.i);
+    // the @handles named in a credit line become rows in Names / lineup
+    const handles = [...new Set(credit.l.match(/@[\w.]+/g) || [])].map(h => h.replace(/\.$/, ''));
+    if (handles.length >= 2) out.handles = handles;
+  }
   // bullet lines become names / lineup
   const bullets = rest.filter(x => !used.has(x.i) && /^[-–•*]\s+/.test(x.l));
+  if (!bullets.length && out.handles) out.data.lineup = out.handles.map(h => h + ' | ').join('\n');
   if (bullets.length){ out.data.lineup = bullets.map(x => { const t = x.l.replace(/^[-–•*]\s+/, ''); const [n, ...d] = t.split(/\s+[|—–-]\s+|:\s+/); return n + ' | ' + d.join(' '); }).join('\n'); bullets.forEach(x => used.add(x.i)); }
   // title: the first remaining line; a short second line becomes the subtitle
   const left = rest.filter(x => !used.has(x.i));
