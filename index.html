@@ -125,7 +125,7 @@
       <option value="portra">Kodak Portra 400</option>
       <option value="hp5">Ilford HP5 Plus 400 (black and white)</option>
     </select></label>
-    <label><span>Contrast <b id="v_contrast"></b></span><input type="range" id="s_contrast" min="-50" max="50" step="1"></label>
+    <label><span>Contrast <b id="v_contrast"></b></span><input type="range" id="s_contrast" min="-10" max="10" step="1"></label>
     <div id="magicBox" style="display:none">
       <p class="sec">Blurred section</p>
       <label><span>Film</span><select id="d_film">
@@ -133,7 +133,7 @@
         <option value="portra">Kodak Portra 400</option>
         <option value="hp5">Ilford HP5 Plus 400 (black and white)</option>
       </select></label>
-      <label><span>Contrast <b id="vd_contrast"></b></span><input type="range" id="d_contrast" min="-50" max="50" step="1"></label>
+      <label><span>Contrast <b id="vd_contrast"></b></span><input type="range" id="d_contrast" min="-10" max="10" step="1"></label>
       <label><span>Blur <b id="vd_blur"></b></span><input type="range" id="d_blur" min="0" max="120" step="1"></label>
       <label><span>Zoom <b id="vd_zoom"></b></span><input type="range" id="d_zoom" min="100" max="800" step="5"></label>
       <p class="hint" id="blurNote"></p>
@@ -350,7 +350,7 @@ function filmSrc(s){
   return photo._films[f] || (photo._films[f] = makeFilm(photo, f));
 }
 function photoSrc(s){
-  const src = filmSrc(s), c = s.contrast || 0;
+  const src = filmSrc(s), c = conOf(s);
   if (!c || HAS_FILTER) return src;
   const key = filmOf(s) + '|' + c;
   photo._con = photo._con || new Map();
@@ -365,7 +365,8 @@ function photoSrc(s){
   }
   return photo._con.get(key);
 }
-function photoFilter(ctx, s){ if (HAS_FILTER && s.contrast) ctx.filter = `contrast(${1 + s.contrast/100})`; }
+const conOf = s => Math.max(-10, Math.min(10, s.contrast || 0));
+function photoFilter(ctx, s){ if (HAS_FILTER && conOf(s)) ctx.filter = `contrast(${1 + conOf(s)/100})`; }
 function makeFilm(img, f){
   const w = img.naturalWidth, h = img.naturalHeight;
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -651,35 +652,18 @@ T.push({
     setF(ctx, DISP, wt, Ts);
     let n = Math.ceil(mw(ctx, title)/run);
     while (n > 3 && Ts > 120){ Ts = Math.floor(Ts*0.9); setF(ctx, DISP, wt, Ts); n = Math.ceil(mw(ctx, title)/run); }
-    const lead = Ts*0.84;
+    const lead = Ts*0.98;
     const y0 = M + Ts*CAP + s.offset;
     ctx.fillStyle = c.fg;
     NOCHECK = true;
     for (let i = 0; i < n; i++) dt(ctx, title, x0 - i*run, y0 + i*lead);
     NOCHECK = false;
-    // picture row
-    const top = n ? y0 + (n - 1)*lead + Ts*0.3 + 60 : M + s.offset;
-    const ix = X[3], iw = X[9] - X[3], ih = Math.min(iw*0.62, H*0.34);
-    drawPhoto(ctx, s, c, ix, top, iw, ih, X[5]);
-    if (s.logo) drawLogo(ctx, c, M, top, 56);
-    setF(ctx, TEXT, 500, 28); ctx.fillStyle = c.mute;
-    if (d.time) dt(ctx, d.time, M, top + ih - 120);
-    ctx.fillStyle = c.fg;
-    if (d.date){ const dl0 = d.date.split('\n')[0]; fitSize(ctx, DISP, 600, [dl0], () => X[3] - M - 30, 100); dt(ctx, dl0, M, top + ih); }
-    // right of picture
-    let ry = top + 64;
-    if (d.subtitle){
-      setF(ctx, DISP, 600, 76);
-      wrap(ctx, d.subtitle, X[12] - X[9] - 30).forEach(l => { dt(ctx, l, X[9] + 24, ry); ry += 70; });
-      ry += 10;
-    }
-    setF(ctx, TEXT, 500, 28); ctx.fillStyle = c.mute;
-    const cap = [d.venue, ...lines(d.address)].filter(Boolean).join(', ');
-    if (cap) wrap(ctx, '( ' + cap + ' )', X[12] - X[9] - 30).forEach(l => { dt(ctx, l, X[9] + 24, ry); ry += 38; });
-    // body paragraph with *grey* words
+    // body paragraph with *grey* words, laid out first so the picture can fill the space above it
+    const bs = 92, bl = bs*1.02;
+    let rows = [], sp = 0;
     if (d.bodyRich){
-      const bs = 92;
       setF(ctx, DISP, 600, bs);
+      sp = mw(ctx, ' ');
       const words = d.bodyRich.split(/\s+/).filter(Boolean);
       let grey = false; const toks = words.map(w => {
         let g = grey;
@@ -687,7 +671,7 @@ T.push({
         if (w.endsWith('*') || w.endsWith('*,') || w.endsWith('*.')){ grey = false; w = w.replace('*',''); }
         return {w, g};
       });
-      const rows = []; let row = [], rw = 0, sp = mw(ctx, ' ');
+      let row = [], rw = 0;
       toks.forEach(t => { const tw = mw(ctx, t.w); if (row.length && rw + sp + tw > W - 2*M){ rows.push(row); row = []; rw = 0; } rw += (row.length ? sp : 0) + tw; row.push({...t, tw}); });
       if (row.length) rows.push(row);
       const L = rows.length;
@@ -695,10 +679,39 @@ T.push({
         const m = rows[L-2][rows[L-2].length - 1];
         if (m.tw + sp + rows[L-1][0].tw <= W - 2*M){ rows[L-2].pop(); rows[L-1].unshift(m); }
       }
-      const bl = bs*1.02, by = H - M - (rows.length - 1)*bl;
-      rows.forEach((r, i) => { let x = M; r.forEach(t => { ctx.fillStyle = t.g ? c.mute : c.fg; dt(ctx, t.w, x, by + i*bl); x += t.tw + sp; }); });
-      if (d.smallprint){ setF(ctx, TEXT, 500, 26); ctx.fillStyle = c.mute; dt(ctx, '( ' + d.smallprint + ' )', M, by - bs*CAP - 30); }
-    } else if (d.smallprint){ setF(ctx, TEXT, 500, 26); ctx.fillStyle = c.mute; dt(ctx, d.smallprint, M, H - M); }
+    }
+    const by = H - M - Math.max(0, rows.length - 1)*bl;               // first body baseline
+    const bodyTop = rows.length ? by - bs*CAP : H - M;
+    const spY = rows.length ? bodyTop - 48 : H - M;                     // small print baseline
+    const blockTop = d.smallprint ? spY - 26*CAP : bodyTop;
+    // picture row: grows to fill the space between the title and the text below
+    const top = n ? y0 + (n - 1)*lead + Ts*0.3 + 60 : M + s.offset;
+    const ix = X[3], iw = X[9] - X[3];
+    const ih = Math.max(300, blockTop - 100 - top);
+    drawPhoto(ctx, s, c, ix, top, iw, ih, X[5]);
+    if (s.logo) drawLogo(ctx, c, M, top, 56);
+    // left: date and time sit on the bottom of the picture
+    ctx.fillStyle = c.fg;
+    let dateCap = 0;
+    if (d.date){ const dl0 = d.date.split('\n')[0]; const fs = fitSize(ctx, DISP, 600, [dl0], () => X[3] - M - 30, 100); dt(ctx, dl0, M, top + ih); dateCap = fs*CAP; }
+    setF(ctx, TEXT, 500, 28); ctx.fillStyle = c.mute;
+    if (d.time) dt(ctx, d.time, M, top + ih - (dateCap ? dateCap + 36 : 0));
+    // right: subtitle and caption hang from the top of the picture
+    const rx = X[9] + 24, rw2 = X[12] - X[9] - 30;
+    let ry = top;
+    ctx.fillStyle = c.fg;
+    if (d.subtitle){
+      setF(ctx, DISP, 600, 76);
+      wrap(ctx, d.subtitle, rw2).forEach((l, i) => { ry = top + 76*CAP + i*76; dt(ctx, l, rx, ry); });
+      ry += 50;
+    }
+    setF(ctx, TEXT, 500, 28); ctx.fillStyle = c.mute;
+    const cap = [d.venue, ...lines(d.address)].filter(Boolean).join(', ');
+    if (cap) wrap(ctx, '( ' + cap + ' )', rw2).forEach((l, i) => { dt(ctx, l, rx, (d.subtitle ? ry : top + 28*CAP) + i*38); });
+    // body and small print
+    setF(ctx, DISP, 600, bs);
+    rows.forEach((r, i) => { let x = M; r.forEach(t => { ctx.fillStyle = t.g ? c.mute : c.fg; dt(ctx, t.w, x, by + i*bl); x += t.tw + sp; }); });
+    if (d.smallprint){ setF(ctx, TEXT, 500, 26); ctx.fillStyle = c.mute; dt(ctx, d.smallprint, M, spY); }
   }
 });
 
@@ -1147,7 +1160,7 @@ function renderUI(t, s, scheme, d){
   document.getElementById('sharpLbl').style.display = mg ? '' : 'none';
   if (mg){
     document.getElementById('d_film').value = s.dfilm || filmOf(s);
-    const dc = s.dcontrast || 0; document.getElementById('d_contrast').value = dc; document.getElementById('vd_contrast').textContent = (dc > 0 ? '+' : '') + dc;
+    const dc = Math.max(-10, Math.min(10, s.dcontrast || 0)); document.getElementById('d_contrast').value = dc; document.getElementById('vd_contrast').textContent = (dc > 0 ? '+' : '') + dc;
     const needBlur = !!(STAGE_SIDE && STAGE_SIDE.ds > 1);
     const bl = needBlur ? Math.max(20, s.blur ?? 40) : (s.blur ?? 40);
     const be = document.getElementById('d_blur'); be.min = needBlur ? 20 : 0; be.value = bl;
@@ -1157,7 +1170,7 @@ function renderUI(t, s, scheme, d){
       ? 'At this zoom the detail is enlarged past the photo’s own pixels, so blur stays at 20px or more. Drag in the blurred section to move it, scroll to zoom.'
       : 'Your photo is sharp enough at this zoom, so blur can go down to off. Drag in the blurred section to move it, scroll to zoom.';
   }
-  set('contrast', s.contrast || 0, (s.contrast > 0 ? '+' : '') + (s.contrast || 0));
+  set('contrast', conOf(s), (conOf(s) > 0 ? '+' : '') + conOf(s));
   set('zoom', s.zoom, s.zoom + '%'); set('px', s.px); set('py', s.py);
   const usesPhoto = t.photo;
   const frz = FRAMES[t.id];
