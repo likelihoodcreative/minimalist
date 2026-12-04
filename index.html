@@ -801,7 +801,7 @@ T.push({
     setF(ctx, TEXT, 500, 36);
     const label = d.smallprint || d.venue || '';
     if (label) dt(ctx, label, M, M + 36*CAP);
-    const num = ((d.date || '').match(/\d+/) || [''])[0];
+    const num0 = ((d.date || '').match(/\d+/) || [''])[0], num = num0 ? num0.padStart(2, '0') : '';   // always two digits: 2 → 02
     const ns = Math.round(460*s.scale/100);
     setF(ctx, DISP, 700, ns);
     const nw = num ? mw(ctx, num) : 0;
