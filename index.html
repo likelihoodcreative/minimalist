@@ -370,6 +370,14 @@ function fitSize(ctx, fam, wt, lines, widthFor, max){
   return size;
 }
 const up = s => (s || '').toUpperCase();
+// web addresses print as www.domain.tld/path: no http(s)://, no trailing slash, www. added to a bare domain
+function wwwURL(u){
+  u = (u || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  if (!u || u.includes('@') || /\s/.test(u)) return u;
+  const host = u.split('/')[0];
+  const parts = host.split('.'), bare = parts.length === 2 || (parts.length === 3 && parts[1].length <= 3 && parts[2].length === 2);   // cora.com, cora.com.ar, cora.co.uk
+  return (!/^www\./i.test(host) && bare) ? 'www.' + u : u;
+}
 // Baseline offsets for stacked lines. Each step is the design's leading, opened up just enough
 // that a line's accents (À, É, Ñ…) clear the line above. rows: one array of strings per line.
 function lineSteps(ctx, rows, base){
@@ -1120,6 +1128,7 @@ function settingsFor(t){
 function parsed(){
   const d = {...state.data};
   d.date = dateText(); d.time = timeText();
+  d.url = wwwURL(d.url);
   { const p0 = pd(state.dh.from); d.month = p0 ? MES[p0.m] : ''; }
   for (const k of FIELDS) d[k] = (d[k] || '').trim();
   d.bodyRich = d.body; d.body = d.body.replace(/\*/g, '');
@@ -1520,7 +1529,7 @@ const BANK = {
   subtitle:'x Martín Boffa & Josefina Wenner, cocina de domingo para compartir en la barra',
   venue:'Cora Café', address:'Edificio Kavanagh, Florida 1045',
   body:'Langostinos con palmitos y salsa golf / Gilda de calamar con alcaparras y tartara / Tartar de lomo con papas acanaladas / Empanadas de jamón, cuartirolo y ananá / Quesos y dulces. Vino y champagne por copa, café de especialidad y jugos exprimidos. Reservas por mensaje directo, mesas para grupos de hasta ocho personas.',
-  contact:'hola@cora.example', url:'cora.example',
+  contact:'hola@cora.example', url:'www.cora.com',
   smallprint:'Vino y champagne por copa. Reservas por mensaje directo.',
   lineup:[['Martín Boffa','Cocina'],['Josefina Wenner','Pastelería'],['Lucía Fernández','Vinos'],['Tomás Ibarra','Música'],
     ['Paula Giménez','Barra'],['Diego Sosa','Pan'],['Carla Méndez','Café'],['Nicolás Paz','Quesos'],['Ana Ruiz','Flores'],
@@ -1602,9 +1611,9 @@ function parseBrief(text){
   // contact and URL
   const email = text.match(/[\w.+-]+@[\w-]+\.[\w.]+/); if (email) out.data.contact = email[0];
   const urlLine = lines.find(l => /^(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:\/\S*)?$/i.test(l) && !l.includes('@'));
-  if (urlLine) out.data.url = urlLine;
+  if (urlLine) out.data.url = wwwURL(urlLine);
   const phone = text.match(/(?:^|\n)\s*(\+?\d[\d\s()-]{7,}\d)\s*(?:\n|$)/); if (phone && !email) out.data.contact = phone[1].trim();
-  const url = text.match(/\b(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+\.(?:com|ar|uk|co|org|net|io|art|cafe|bar|es|studio)(?:\.[a-z]{2})?(?:\/\S*)?/i); if (!out.data.url && url && (!email || !email[0].includes(url[0]))) out.data.url = url[0];
+  const url = text.match(/\b(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+\.(?:com|ar|uk|co|org|net|io|art|cafe|bar|es|studio)(?:\.[a-z]{2})?(?:\/\S*)?/i); if (!out.data.url && url && (!email || !email[0].includes(url[0]))) out.data.url = wwwURL(url[0]);
   // address: a postcode, or a street number, with commas
   const ukPost = /\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/;
   const addr = free.find(x => ukPost.test(x.l) || (/\d/.test(x.l) && x.l.split(',').length >= 2 && x.l.length < 120) || /^(calle|av\.?|avenida|florida|edificio)\b/i.test(x.l));
