@@ -68,6 +68,10 @@
     <h1>Minimalist</h1>
     <div class="fontstate" id="fontState">Loading fonts…</div>
 
+    <h2>Examples for this layout</h2>
+    <div class="row"><button id="exMax">Show me the maximum</button><button id="exMin">Show me the minimum</button></div>
+    <div class="row" style="margin-top:6px"><button id="exRestore" style="display:none">Restore my text</button></div>
+    <p class="hint" id="exNote"></p>
     <h2>Event info</h2>
     <label><span>Title</span><textarea id="f_title" rows="2"></textarea></label>
     <label><span>Subtitle</span><input type="text" id="f_subtitle"></label>
@@ -378,9 +382,9 @@ const T = [];
 
 /* 1 — Stack */
 T.push({
-  id:'stack', name:'Stack', tags:'type only',
+  id:'stack', min:['title','date'], name:'Stack', tags:'type only',
   fields:['title','subtitle','date','time','venue','address','lineup','contact','url','smallprint'],
-  limits:{title:48, subtitle:40, lineup:3}, photo:false,
+  limits:{title:36, subtitle:30, lineup:3}, photo:false,
   defaults:{scale:100, weight:4, margin:70, offset:0, grid:false, scheme:'light'},
   draw(ctx, d, s, c){
     if (!d.title && d.subtitle) d = {...d, title:d.subtitle, subtitle:''};
@@ -388,7 +392,11 @@ T.push({
     const tl = wordLines(up(d.title));
     const half = Math.ceil(tl.length/2), ind = tl.length > 1 ? CW*0.36 : 0;
     const indent = i => (i >= half ? ind : 0);
-    const size = fitSize(ctx, DISP, wt, tl, i => CW - indent(i), 330*s.scale/100);
+    const slN = d.subtitle ? wordLines(up(d.subtitle)).length : 0;
+    const bN = Math.max([d.date, d.time].filter(Boolean).length, Math.min(4, [d.venue, lines(d.address)[0], ...d.lineup.map(r => r.name)].filter(Boolean).length));
+    const units = CAP + 0.86*Math.max(0, tl.length - 1) + (slN ? 0.5 + 0.86*slN : 0) + 0.6 + 0.86*bN;
+    const size = Math.min(fitSize(ctx, DISP, wt, tl, i => CW - indent(i), 330*s.scale/100), Math.floor((H - 2*M)/units));
+    setF(ctx, DISP, wt, size);
     const lead = size*0.86;
     let y = M + size*CAP + s.offset;
     ctx.fillStyle = c.fg;
@@ -410,14 +418,18 @@ T.push({
       sl.forEach((l, i) => dt(ctx, l, M, y + i*ss*0.86));
     }
     // bottom block
-    const left = [d.date, d.time].filter(Boolean).flatMap(x => x.split('\n'));
+    const leftRaw = [d.date, d.time].filter(Boolean).flatMap(x => x.split('\n'));
     const right = [up(d.venue), ...lines(up(d.address)).slice(0,1), ...d.lineup.map(r => up(r.name))].filter(Boolean).slice(0,4);
-    const n = Math.max(left.length, right.length);
-    if (n){
+    if (leftRaw.length || right.length){
       setF(ctx, DISP, wt, size);
-      let bs = fitSize(ctx, DISP, wt, right, () => CW*0.6, size);
-      if (left.length){ const ls = fitSize(ctx, DISP, wt, left, () => CW*0.38, bs); bs = Math.min(bs, ls); }
-      setF(ctx, DISP, wt, bs); ctx.fillStyle = c.fg;
+      let bs = right.length ? fitSize(ctx, DISP, wt, right, () => CW*0.6, size) : size;
+      // long dates wrap in their column rather than shrinking the whole block
+      bs = Math.max(bs, 0);
+      setF(ctx, DISP, wt, bs);
+      let left = leftRaw.flatMap(x => wrap(ctx, x, CW*0.38));
+      while (left.length > Math.max(3, right.length) && bs > 60){ bs = Math.floor(bs*0.9); setF(ctx, DISP, wt, bs); left = leftRaw.flatMap(x => wrap(ctx, x, CW*0.38)); }
+      const n = Math.max(left.length, right.length);
+      ctx.fillStyle = c.fg;
       const bl = bs*0.86, top = H - M - (n - 1)*bl;
       left.forEach((l, i) => dt(ctx, l, M, top + i*bl));
       right.forEach((l, i) => dt(ctx, l, W - M, top + i*bl, 'right'));
@@ -434,7 +446,7 @@ T.push({
 
 /* 2 — Corners */
 T.push({
-  id:'corners', name:'Corners', tags:'type only',
+  id:'corners', min:['title'], name:'Corners', tags:'type only',
   fields:['title','subtitle','date','time','venue','address','contact','url','smallprint','body'],
   limits:{title:36, subtitle:30, body:140}, photo:false,
   defaults:{scale:100, weight:5, margin:60, offset:0, grid:false, scheme:'light'},
@@ -449,7 +461,9 @@ T.push({
     let y = M + S*CAP + s.offset;
     tl.forEach((l, i) => dt(ctx, l, X1, y + i*L));
     // top right
-    const tr = [up(d.date), up(d.time), up(d.url)].filter(Boolean).flatMap(x => x.split('\n')).slice(0,4);
+    setF(ctx, DISP, wt, S);
+    const trW = W - M - (X1 + W*0.42) - 60;
+    const tr = [up(d.date), up(d.time), up(d.url)].filter(Boolean).flatMap(x => wrap(ctx, x, trW)).slice(0,5);
     tr.forEach((l, i) => dt(ctx, l, W - M, y + (i + (d.smallprint ? 1 : 0))*L, 'right'));
     if (d.smallprint){ setF(ctx, TEXT, 700, Math.round(S*0.36)); dt(ctx, d.smallprint, W - M, M + S*0.36*CAP, 'right'); }
     // vertical contact
@@ -477,7 +491,7 @@ T.push({
 
 /* 3 — Bleed index */
 T.push({
-  id:'bleed', name:'Bleed index', tags:'1 photo · long title',
+  id:'bleed', min:['title'], name:'Bleed index', tags:'1 photo · long title',
   fields:['title','subtitle','date','time','venue','address','body','smallprint'],
   limits:{title:80, subtitle:50, body:280}, photo:true,
   defaults:{scale:100, weight:6, margin:60, offset:0, grid:true, scheme:'light', zoom:100, px:50, py:50},
@@ -540,9 +554,9 @@ T.push({
 
 /* 4 — Workshop */
 T.push({
-  id:'workshop', name:'Workshop', tags:'type only · long body',
+  id:'workshop', min:['title','date'], name:'Workshop', tags:'type only · long body',
   fields:['title','subtitle','body','lineup','date','time','venue','address','contact','url','smallprint'],
-  limits:{title:40, subtitle:60, body:320, lineup:6}, photo:false,
+  limits:{title:30, subtitle:60, body:240, lineup:6}, photo:false,
   defaults:{scale:100, weight:4, margin:70, offset:0, grid:false, scheme:'light'},
   draw(ctx, d, s, c){
     if (!d.title && d.subtitle) d = {...d, title:d.subtitle, subtitle:''};
@@ -550,6 +564,19 @@ T.push({
     const X2 = M + CW*0.32, X3 = M + CW*0.6;
     const tl = wordLines(up(d.title));
     let size = fitSize(ctx, DISP, wt, tl, () => CW, 330*s.scale/100);
+    // measure the flow, then shrink the headline if it would run into the date block
+    setF(ctx, DISP, 500, 112); const subN = d.subtitle ? wrap(ctx, d.subtitle, W - M - X2).length : 0;
+    setF(ctx, TEXT, 500, 56); const bodyN = d.body ? wrap(ctx, d.body, (W - M - X2)*0.9).length : 0;
+    const dlN = (d.date || '').split('\n').filter(Boolean).length;
+    const dsz = dlN ? fitSize(ctx, DISP, 500, d.date.split('\n').filter(Boolean), () => X3 - M - 60, 150) : 150;
+    const dateTop = H - M - 130 - 66*CAP - 60 - Math.max(0, dlN - 1)*dsz*0.9 - dsz*CAP;
+    const rest = (subN ? subN*117.6 + 40 : 0) + (bodyN ? 30 + bodyN*72.8 : 0) + (d.lineup.length ? 100 + (d.lineup.length - 1)*64 : 0) + 80;
+    for (let k = 0; k < 20; k++){
+      const end = M + size*CAP + Math.max(0, tl.length - 1)*size*0.84 + size*0.25 + rest;
+      if (end <= dateTop || size < 100) break;
+      size = Math.floor(size*0.93);
+    }
+    setF(ctx, DISP, wt, size);
     const lead = size*0.84;
     let y = M + size*CAP + s.offset;
     ctx.fillStyle = c.fg;
@@ -565,7 +592,7 @@ T.push({
       wrap(ctx, d.body, (W - M - X2)*0.9).forEach(l => { y += 56*1.3; dt(ctx, l, X2, y); });
     }
     // lineup
-    let ly = Math.max(y + 140, H*0.6);
+    let ly = Math.min(Math.max(y + 140, H*0.6), Math.max(y + 100, dateTop - 80 - (d.lineup.length - 1)*64));
     if (d.lineup.length){
       setF(ctx, TEXT, 500, 50);
       d.lineup.forEach((r, i) => { dt(ctx, r.name, M, ly + i*64); if (r.detail) dt(ctx, r.detail, X2, ly + i*64); });
@@ -594,7 +621,7 @@ T.push({
 
 /* 5 — Exhibition */
 T.push({
-  id:'exhibition', name:'Exhibition', tags:'1 photo · big numeral',
+  id:'exhibition', min:['title','date'], name:'Exhibition', tags:'1 photo · big numeral',
   fields:['title','subtitle','date','time','venue','address','contact','url','smallprint'],
   limits:{title:70, subtitle:70}, photo:true,
   defaults:{scale:100, weight:6, margin:110, offset:0, grid:false, scheme:'grey', zoom:100, px:50, py:50},
@@ -634,7 +661,7 @@ T.push({
 
 /* 6 — Zürich */
 T.push({
-  id:'zurich', name:'Zürich', tags:'listings · type only',
+  id:'zurich', min:['title','date'], name:'Zürich', tags:'listings · type only',
   fields:['title','subtitle','date','time','venue','lineup','smallprint'],
   limits:{title:24, subtitle:30, lineup:16}, photo:false,
   defaults:{scale:100, weight:5, margin:60, offset:0, grid:false, scheme:'dark'},
@@ -656,8 +683,8 @@ T.push({
     // bottom stack, built bottom-up
     const sc = s.scale/100;
     const stack = [];
-    if (d.smallprint || d.time) stack.push({t:[d.smallprint, d.time].filter(Boolean).join(' · '), x:X[1], size:80, w:500});
-    if (d.subtitle) stack.push({t:d.subtitle, x:X[2], size:80, w:500});
+    if (d.smallprint || d.time) stack.push({t:[d.smallprint, d.time].filter(Boolean).join(' · '), x:X[1], size:80, w:500, fit:W - M - X[1]});
+    if (d.subtitle) stack.push({t:d.subtitle, x:X[2], size:80, w:500, fit:W - M - X[2]});
     if (d.venue) stack.push({t:d.venue, x:X[1], size:200*sc, w:wt, fit:W - M - X[1]});
     if (d.title) stack.push({t:d.title, x:M, size:380*sc, w:wt, fit:W - 2*M});
     if (d.date) stack.push({t:d.date.replace(/\n/g,' '), x:X[1], size:640*sc, w:wt, fit:W - M - X[1]});
@@ -677,7 +704,7 @@ const colY = [];
 
 /* 7 — Product */
 T.push({
-  id:'product', name:'Product', tags:'1 photo · wordmark',
+  id:'product', min:['title'], name:'Product', tags:'1 photo · wordmark',
   fields:['title','subtitle','date','time','venue','address','contact','url'],
   limits:{title:50, subtitle:60}, photo:true,
   defaults:{scale:100, weight:4, margin:90, offset:0, grid:false, scheme:'light', zoom:100, px:50, py:50},
@@ -695,21 +722,19 @@ T.push({
     tl.forEach(l => { dt(ctx, l, tx, y); y += ts; });
     if (sub.length){ setF(ctx, DISP, wt, ts*0.5); ctx.fillStyle = c.mute; y += ts*0.05 - ts*0.45; sub.forEach(l => { dt(ctx, l, tx, y); y += ts*0.55; }); ctx.fillStyle = c.fg; }
     setF(ctx, TEXT, 500, 30);
-    const left = [d.venue, lines(d.address).join(', ')].filter(Boolean).join(', ');
-    if (left) dt(ctx, left, M, infoY);
-    const mid = [d.date && d.date.replace(/\n/g,' '), d.time].filter(Boolean).join(', ');
-    if (mid) dt(ctx, mid, tx, infoY);
-    let rx = W - M;
-    if (d.url){ rx -= dt(ctx, d.url, rx, infoY, 'right') + 70; }
-    if (d.contact) dt(ctx, d.contact, rx, infoY, 'right');
-    const iy = infoY + 50;
+    const cx3 = M + CW*0.72;
+    const col = (items, x, w, align) => { let yy = infoY; items.filter(Boolean).forEach(t => wrap(ctx, t, w).forEach(l => { dt(ctx, l, x, yy, align); yy += 38; })); return yy; };
+    const e1 = col([d.venue, lines(d.address).join(', ')], M, tx - M - 50);
+    const e2 = col([d.date && d.date.replace(/\n/g,' '), d.time], tx, cx3 - tx - 50);
+    const e3 = col([d.contact, d.url], W - M, W - M - cx3, 'right');
+    const iy = Math.max(e1, e2, e3) - 38 + 50;
     drawPhoto(ctx, s, c, M, iy, CW, H - M - iy);
   }
 });
 
 /* 8 — Dark photo */
 T.push({
-  id:'darkphoto', name:'Dark photo', tags:'1 photo · names',
+  id:'darkphoto', min:['date','lineup'], name:'Dark photo', tags:'1 photo · names',
   fields:['title','date','time','venue','address','lineup','contact','url','smallprint'],
   limits:{title:40, lineup:3}, photo:true,
   defaults:{scale:100, weight:4, margin:80, offset:0, grid:false, scheme:'dark', zoom:100, px:50, py:50, bw:true},
@@ -758,7 +783,7 @@ T.push({
 
 /* 9 — Modular grid */
 T.push({
-  id:'modular', name:'Modular grid', tags:'type only · cells',
+  id:'modular', min:['title','date'], name:'Modular grid', tags:'type only · cells',
   fields:['title','subtitle','date','time','body','venue','address','lineup','smallprint'],
   limits:{title:40, subtitle:40, body:220, lineup:2}, photo:false,
   defaults:{scale:100, weight:6, margin:40, offset:0, grid:true, scheme:'light'},
@@ -784,10 +809,10 @@ T.push({
       ll.forEach((l, i) => dt(ctx, l, M, H - M - (ll.length - 1 - i)*lead));
     }
     setF(ctx, DISP, 500, 80);
-    [up(d.date), up(d.time)].filter(Boolean).flatMap(x => x.split('\n')).forEach((l, i) => dt(ctx, l, W - M, M + 80*CAP + i*80*0.95, 'right'));
+    [up(d.date), up(d.time)].filter(Boolean).flatMap(x => wrap(ctx, x, colW)).forEach((l, i) => dt(ctx, l, W - M, M + 80*CAP + i*80*0.95, 'right'));
     if (d.body){ setF(ctx, TEXT, 500, 52); wrap(ctx, d.body, colW).forEach((l, i) => dt(ctx, l, M, Y[1] + 52*CAP + i*62)); }
-    const vr = [up(d.venue), ...lines(up(d.address)), up(d.smallprint)].filter(Boolean);
     setF(ctx, DISP, 500, 80);
+    const vr = [up(d.venue), ...lines(up(d.address)), up(d.smallprint)].filter(Boolean).flatMap(x => wrap(ctx, x, colW));
     vr.forEach((l, i) => dt(ctx, l, W - M, Y[3] + 80*CAP + i*76, 'right'));
     if (s.logo) drawLogo(ctx, c, W - M, Y[2], 80, 'right');
   }
@@ -960,6 +985,59 @@ function drawRows(){
 }
 document.getElementById('addRow').onclick = () => { const all = getRows(); all.push({name:'', detail:''}); setRows(all); drawRows(); document.querySelector('#lineupRows .lrow:last-child input').focus(); };
 drawRows();
+
+/* ---------- maximum / minimum examples ---------- */
+const BANK = {
+  title:'Brunch en Cora con Martín Boffa, Josefina Wenner y amigos de la casa, edición de primavera',
+  subtitle:'x Martín Boffa & Josefina Wenner, cocina de domingo para compartir en la barra',
+  venue:'Cora Café', address:'Edificio Kavanagh, Florida 1045',
+  body:'Langostinos con palmitos y salsa golf / Gilda de calamar con alcaparras y tartara / Tartar de lomo con papas acanaladas / Empanadas de jamón, cuartirolo y ananá / Quesos y dulces. Vino y champagne por copa, café de especialidad y jugos exprimidos. Reservas por mensaje directo, mesas para grupos de hasta ocho personas.',
+  contact:'hola@cora.example', url:'cora.example',
+  smallprint:'Vino y champagne por copa. Reservas por mensaje directo.',
+  lineup:[['Martín Boffa','Cocina'],['Josefina Wenner','Pastelería'],['Lucía Fernández','Vinos'],['Tomás Ibarra','Música'],
+    ['Paula Giménez','Barra'],['Diego Sosa','Pan'],['Carla Méndez','Café'],['Nicolás Paz','Quesos'],['Ana Ruiz','Flores'],
+    ['Julián Torres','Fotografía'],['Sofía Blanco','Cerámica'],['Mateo Ríos','Vermut'],['Valentina Gil','Postres'],
+    ['Lucas Vera','Parrilla'],['Martina Sanz','Helados'],['Bruno Castro','Coctelería']]
+};
+const MIN_TEXT = {title:'Brunch en Cora', lineup:[['Martín Boffa','']]};
+function cut(text, n){ if (!n || text.length <= n) return text; const t = text.slice(0, n + 1); const i = t.lastIndexOf(' '); return (i > 0 ? t.slice(0, i) : text.slice(0, n)).replace(/[\s,/.;:–-]+$/, ''); }
+let backup = null;
+function applyExample(kind){
+  const t = tplById(state.tpl), L = t.limits || {};
+  if (!backup) backup = {data:{...state.data}, dh:{...state.dh}};
+  const want = kind === 'max' ? t.fields : t.min;
+  const data = {};
+  for (const f of FIELDS){
+    if (f === 'date' || f === 'time') continue;
+    if (!want.includes(f)){ data[f] = ''; continue; }
+    if (f === 'lineup'){
+      const rows = kind === 'max' ? BANK.lineup.slice(0, L.lineup || 4) : MIN_TEXT.lineup;
+      data.lineup = rows.map(r => r[0] + ' | ' + r[1]).join('\n');
+    } else data[f] = kind === 'max' ? cut(BANK[f], L[f]) : (MIN_TEXT[f] || BANK[f]);
+  }
+  state.data = {...state.data, ...data};
+  state.dh = kind === 'max'
+    ? {...state.dh, from:want.includes('date') ? '2026-11-29' : '', to:'2026-12-06', fmt:'weekday', year:true,
+       h1:want.includes('time') ? '12' : '', m1:'30', h2:'17', m2:'30', tfmt:'hs'}
+    : {...state.dh, from:want.includes('date') ? '2026-11-23' : '', to:'', fmt:'long', year:false, h1:'', h2:''};
+  syncForm();
+  document.getElementById('exRestore').style.display = '';
+  document.getElementById('exNote').textContent = kind === 'max'
+    ? `Every field ${t.name} can show, filled to its limit.`
+    : `The least ${t.name} needs to work: ${t.min.map(f => LABELS[f]).join(' and ')}.`;
+  save(); render();
+}
+function syncForm(){
+  FIELDS.filter(f => !['date','time','lineup'].includes(f)).forEach(f => { const el = document.getElementById('f_' + f); el.value = state.data[f] || ''; if (el.tagName === 'TEXTAREA') grow(el); });
+  DH.forEach(k => { const el = document.getElementById('dh_' + k); if (el.type === 'checkbox') el.checked = !!state.dh[k]; else el.value = state.dh[k] ?? ''; });
+  drawRows();
+}
+document.getElementById('exMax').onclick = () => applyExample('max');
+document.getElementById('exMin').onclick = () => applyExample('min');
+document.getElementById('exRestore').onclick = () => {
+  if (backup){ state.data = backup.data; state.dh = backup.dh; backup = null; syncForm(); save(); render(); }
+  document.getElementById('exRestore').style.display = 'none'; document.getElementById('exNote').textContent = '';
+};
 ['scale','weight','offset','zoom','px','py'].forEach(k => {
   document.getElementById('s_' + k).addEventListener('input', e => setS(k, +e.target.value));
 });
