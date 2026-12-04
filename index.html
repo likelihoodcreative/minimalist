@@ -54,6 +54,9 @@
   .natag{font-weight:500;font-size:10px;letter-spacing:0;text-transform:none;color:var(--mute);margin-left:auto}
   .natag.over{color:#b00;font-weight:700}
   .na{opacity:.35}
+  .locked{opacity:.35;cursor:not-allowed}
+  input:disabled,select:disabled{pointer-events:none}
+  [readonly]{cursor:not-allowed}
   .na input,.na textarea,.na select{background:transparent}
   label:has(input:disabled),label:has(select:disabled){opacity:.35}
   #photoHead{display:flex;gap:8px;align-items:baseline}
@@ -1159,7 +1162,8 @@ function doRender(){
   const issues = paint(stage.getContext('2d'), t, d, s, scheme, state.logo);
   BROKEN[t.id] = issues;
   if (issues.length) drawBroken(stage.getContext('2d'), t, issues);
-  document.getElementById('export').disabled = issues.length > 0;
+  const ex = document.getElementById('export'); ex.classList.toggle('locked', issues.length > 0);
+  ex.dataset.why = issues.length ? `Export is off: ${issues[0].msg} Fix it, or press Delete problems.` : '';
   document.getElementById('fixBtn').style.display = issues.length ? '' : 'none';
   if (PHOTO_HIDDEN && !WAS_HIDDEN) toast('The photo is hidden: the names run more than 10% into the photo frame. Shorten or remove a name, or lower the headline size, and it comes back.');
   WAS_HIDDEN = PHOTO_HIDDEN;
@@ -1184,6 +1188,25 @@ function drawBroken(ctx, t, issues){
   wrap(ctx, 'Shorten that text, lower the headline size, or pick another layout. Layouts that fit your text are shown in full on the right. Export is off until this is fixed. Delete problems clears the text causing it; Restore my text brings it back.', w).forEach(l => { dt(ctx, l, M, y); y += 72; });
   ctx.restore();
 }
+// clicks on locked or disabled controls explain why; typing past a limit explains too
+document.addEventListener('click', e => {
+  const el = e.target.closest('.locked, [readonly]');
+  if (el && el.dataset.why){ e.preventDefault(); e.stopPropagation(); deny(el.dataset.why); return; }
+  const lab = e.target.closest('label');
+  if (lab && lab.querySelector(':disabled') && lab.dataset.why) deny(lab.dataset.why);
+}, true);
+document.addEventListener('focusin', e => { const el = e.target; if (el.readOnly && el.dataset.why) deny(el.dataset.why); });
+document.addEventListener('beforeinput', e => {
+  const el = e.target;
+  if (!el.dataset || !el.dataset.limit || !(el.maxLength > 0) || !String(e.inputType).startsWith('insert')) return;
+  const sel = (el.selectionEnd ?? 0) - (el.selectionStart ?? 0), add = (e.data || (e.dataTransfer && e.dataTransfer.getData('text')) || '\n').length;
+  if (el.value.length - sel + add > el.maxLength) deny(el.dataset.limit);
+});
+document.addEventListener('paste', e => {
+  const el = e.target; if (!el.dataset || !el.dataset.limit || !(el.maxLength > 0)) return;
+  const add = (e.clipboardData.getData('text') || '').length, sel = (el.selectionEnd ?? 0) - (el.selectionStart ?? 0);
+  if (el.value.length - sel + add > el.maxLength) deny(el.dataset.limit + ' The rest of what you pasted was cut.');
+});
 let toastT = 0;
 function toast(msg){ const el = document.getElementById('toast'); el.textContent = msg; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 6000); }
 // which field a piece of drawn text came from
@@ -1269,6 +1292,8 @@ function fieldBoxes(){
   }
   return FIELD_BOXES;
 }
+// tell the user why something can't be done, instead of letting it happen
+function deny(msg){ toast(msg); }
 function markFields(t, d){
   const boxes = fieldBoxes(), L = t.limits || {};
   for (const f in boxes){
@@ -1280,6 +1305,18 @@ function markFields(t, d){
     else if (f === 'lineup' && L.lineup){ txt = `${d.lineup.length} / ${L.lineup} rows`; over = d.lineup.length > L.lineup; }
     else if (L[f]){ const n = (d[f] || '').length; txt = `${n} / ${L[f]}`; over = n > L[f]; }
     tag.textContent = txt; tag.classList.toggle('over', over);
+    // lock the controls of fields this layout ignores; cap text at the layout's limit
+    const why = `${t.name} doesn't show ${LABELS[f]}. Pick a layout that does to use it.`;
+    boxes[f].forEach(b => b.querySelectorAll('input, textarea, select, button').forEach(el => {
+      if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.tagName === 'BUTTON') el.classList.toggle('locked', !used);
+      else el.readOnly = !used;
+      el.dataset.why = used ? '' : why;
+    }));
+    if (['title','subtitle','body'].includes(f)){
+      const el = document.getElementById('f_' + f);
+      if (used && L[f]){ el.maxLength = L[f]; el.dataset.limit = `${t.name} takes up to ${L[f]} characters for the ${LABELS[f]}.`; }
+      else { el.removeAttribute('maxlength'); el.dataset.limit = ''; }
+    }
   }
   const pt = document.getElementById('photoTag');
   pt.textContent = t.photo ? '' : t.photoOptional ? `optional in ${t.name}` : t.bgPhoto ? `optional background in ${t.name}` : `not in ${t.name}`;
@@ -1328,8 +1365,10 @@ function renderUI(t, s, scheme, d){
   const usesPhoto = t.photo || !!(t.bgPhoto && s.bg);
   const frz = FRAMES[t.id];
   document.getElementById('s_zoom').max = maxZoom(frz && s.magic ? magicParts(frz.x, frz.y, frz.w, frz.h, frz.split).main : frz);
-  const mb = document.getElementById('magic'); mb.classList.toggle('on', !!s.magic); mb.disabled = !usesPhoto || !photo; mb.textContent = s.magic ? 'Magic fit: on' : 'Magic fit';
+  const mb = document.getElementById('magic'); mb.classList.toggle('on', !!s.magic); mb.classList.toggle('locked', !t.photo || !photo); mb.dataset.why = !t.photo ? `${t.name} has no photo box, so Magic fit has nothing to fit.` : !photo ? 'Add a photo first.' : ''; mb.textContent = s.magic ? 'Magic fit: on' : 'Magic fit';
   ['s_zoom','s_px','s_py'].forEach(id => document.getElementById(id).disabled = !usesPhoto);
+  const photoWhy = t.bgPhoto && !s.bg ? `${t.name} has no photo unless you tick “Photo as full-bleed background”.` : t.photoOptional ? `${t.name} shows the whole photo, uncropped, so it can't be moved or zoomed.` : `${t.name} has no photo.`;
+  ['s_zoom','s_px','s_py','s_film','s_contrast'].forEach(id => { const el = document.getElementById(id); el.closest('label').dataset.why = photoWhy; });
   document.getElementById('s_film').disabled = document.getElementById('s_contrast').disabled = !usesPhoto && !t.photoOptional;
   document.getElementById('logoOn').checked = state.logo;
 }
@@ -1364,7 +1403,11 @@ function drawRows(){
     row.append(n, dd, x); box.append(row);
   });
 }
-document.getElementById('addRow').onclick = () => { const all = getRows(); all.push({name:'', detail:''}); setRows(all); drawRows(); document.querySelector('#lineupRows .lrow:last-child input').focus(); };
+document.getElementById('addRow').onclick = () => {
+  const t = tplById(state.tpl), lim = (t.limits || {}).lineup;
+  if (!t.fields.includes('lineup')) return deny(`${t.name} doesn't show names. Pick a layout that does to use them.`);
+  if (lim && parsed().lineup.length >= lim) return deny(`${t.name} takes up to ${lim} names, and you have ${lim}. Remove one, or pick a layout that takes more.`);
+  const all = getRows(); all.push({name:'', detail:''}); setRows(all); drawRows(); document.querySelector('#lineupRows .lrow:last-child input').focus(); };
 drawRows();
 
 /* ---------- maximum / minimum examples ---------- */
@@ -1568,7 +1611,8 @@ document.getElementById('photo').addEventListener('change', e => {
 });
 document.getElementById('clearPhoto').onclick = () => { photo = placeholderImg; isPlaceholder = !!placeholderImg; if (photo) detail = findDetail(photo); document.getElementById('photo').value = ''; const m = document.getElementById('photoName'); m.textContent = ''; m.classList.remove('bad'); showPhotoName(); render(); };
 document.getElementById('nextPh').onclick = () => loadPlaceholder(phIndex + 1);
-document.getElementById('magic').onclick = () => { const t = tplById(state.tpl); setS('magic', !settingsFor(t).magic); };
+document.getElementById('magic').onclick = () => {
+  if (document.getElementById('magic').classList.contains('locked')) return deny(document.getElementById('magic').dataset.why); const t = tplById(state.tpl); setS('magic', !settingsFor(t).magic); };
 
 // most detailed area of the photo: highest edge energy in a sliding window
 function findDetail(img){
@@ -1639,6 +1683,7 @@ stage.addEventListener('wheel', e => {
 }, {passive:false});
 
 document.getElementById('export').onclick = () => {
+  if (document.getElementById('export').classList.contains('locked')) return deny(document.getElementById('export').dataset.why);
   const t = tplById(state.tpl);
   const slug = (state.data.title || 'poster').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40) || 'poster';
   doRender();
