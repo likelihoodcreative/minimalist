@@ -47,6 +47,7 @@
   #photoName{font-size:11px;color:var(--mute);margin-top:6px;line-height:1.4}
   #photoName.bad{color:#b00}
   #magic.on{background:var(--fg);color:#fff}
+  .sec{font-size:11px;font-weight:700;margin:14px 0 8px;padding-top:10px;border-top:1px solid var(--line)}
   .fontstate{font-size:11px;color:var(--mute);margin-top:6px}
   .fontstate.bad{color:#b00}
   .tags{font-size:10px;color:var(--mute)}
@@ -118,12 +119,25 @@
     <h2>Photo</h2>
     <input type="file" id="photo" accept="image/*">
     <div class="row" style="margin-top:8px"><button id="magic">Magic fit</button><button id="clearPhoto">Remove photo</button></div>
+    <p class="sec" id="sharpLbl" style="display:none">Photo section</p>
     <label style="margin-top:12px"><span>Film</span><select id="s_film">
       <option value="none">None</option>
       <option value="portra">Kodak Portra 400</option>
       <option value="hp5">Ilford HP5 Plus 400 (black and white)</option>
     </select></label>
     <label><span>Contrast <b id="v_contrast"></b></span><input type="range" id="s_contrast" min="-50" max="50" step="1"></label>
+    <div id="magicBox" style="display:none">
+      <p class="sec">Blurred section</p>
+      <label><span>Film</span><select id="d_film">
+        <option value="none">None</option>
+        <option value="portra">Kodak Portra 400</option>
+        <option value="hp5">Ilford HP5 Plus 400 (black and white)</option>
+      </select></label>
+      <label><span>Contrast <b id="vd_contrast"></b></span><input type="range" id="d_contrast" min="-50" max="50" step="1"></label>
+      <label><span>Blur <b id="vd_blur"></b></span><input type="range" id="d_blur" min="0" max="120" step="1"></label>
+      <label><span>Zoom <b id="vd_zoom"></b></span><input type="range" id="d_zoom" min="100" max="800" step="5"></label>
+      <p class="hint" id="blurNote"></p>
+    </div>
     <div id="photoName"></div>
     <div class="row" style="margin-top:6px"><button id="nextPh" style="display:none">Next placeholder photo</button></div>
     <p class="hint">Drag the photo on the poster to move it, scroll or pinch to zoom.</p>
@@ -398,6 +412,7 @@ function makeFilm(img, f){
   }
   x.putImageData(d, 0, 0); return c;
 }
+let STAGE_SIDE = null;
 let FRAMES = {}, REC_ID = null, STAGE_PHOTO = null, detail = {x:0.5, y:0.5};
 const HAS_FILTER = (() => { const c = document.createElement('canvas').getContext('2d'); c.filter = 'blur(2px)'; return c.filter === 'blur(2px)'; })();
 // largest scale before the photo is enlarged past its own pixels
@@ -418,8 +433,18 @@ function blurred(ctx, src, sx, sy, sw, sh, x, y, w, h, radius){
     ctx.imageSmoothingQuality = 'high'; ctx.drawImage(t, x, y, w, h);
   }
 }
-function drawPhoto(ctx, s, c, x, y, w, h){
-  if (REC_ID) FRAMES[REC_ID] = {x, y, w, h};
+// Magic fit: the frame splits on a grid line. Left: a zoomed detail (blur optional when sharp enough). Right: the photo.
+function magicParts(x, y, w, h, split){
+  const sx = Math.max(x + w*0.15, Math.min(x + w*0.85, split ?? x + w*0.36));
+  return {side:{x, y, w:sx - x, h}, main:{x:sx, y, w:x + w - sx, h}};
+}
+// zoom in the detail section, as a scale from photo pixels to poster pixels
+function detailScale(s, side, mainScale){
+  const iw = photo.naturalWidth, ih = photo.naturalHeight;
+  return Math.max(mainScale*(s.dzoom || 300)/100, side.w/iw, side.h/ih);
+}
+function drawPhoto(ctx, s, c, x, y, w, h, split){
+  if (REC_ID) FRAMES[REC_ID] = {x, y, w, h, split};
   ctx.save();
   ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
   if (!photo){
@@ -433,21 +458,27 @@ function drawPhoto(ctx, s, c, x, y, w, h){
   photoFilter(ctx, s);
   const iw = photo.naturalWidth, ih = photo.naturalHeight;
   if (s.magic){
-    // whole photo on the left (or top), the rest filled with a blurred 3x crop of a detail
-    const cs = Math.min(w/iw, h/ih), cw = iw*cs, ch = ih*cs;
-    let rg = null;
-    if (cw < w - 1) rg = {x:x + cw, y, w:w - cw, h};
-    else if (ch < h - 1) rg = {x, y:y + ch, w, h:h - ch};
-    if (rg){
-      const z = cs*3, sw = Math.min(iw, rg.w/z), sh = Math.min(ih, rg.h/z);
-      const sx = Math.min(Math.max(0, detail.x*iw - sw/2), iw - sw);
-      const sy = Math.min(Math.max(0, detail.y*ih - sh/2), ih - sh);
-      ctx.save(); ctx.beginPath(); ctx.rect(rg.x, rg.y, rg.w, rg.h); ctx.clip();
-      blurred(ctx, src, sx, sy, sw, sh, rg.x, rg.y, rg.w, rg.h, 22);
-      ctx.restore();
-    }
-    ctx.drawImage(src, x, y, cw, ch);
-    if (ctx.canvas === stage) STAGE_PHOTO = {x, y, w, h, dw:cw, dh:ch, magic:true};
+    const {side, main} = magicParts(x, y, w, h, split);
+    ctx.filter = 'none';
+    // sharp section: same crop, drag and zoom as a normal photo
+    const b0 = Math.max(main.w/iw, main.h/ih);
+    const mb = b0 <= 1 ? Math.min(b0*(s.zoom/100), 1) : b0;
+    const mw_ = iw*mb, mh_ = ih*mb;
+    ctx.save(); ctx.beginPath(); ctx.rect(main.x, main.y, main.w, main.h); ctx.clip(); photoFilter(ctx, s);
+    ctx.drawImage(src, main.x + (main.w - mw_)*(s.px/100), main.y + (main.h - mh_)*(s.py/100), mw_, mh_);
+    ctx.restore();
+    // detail section: its own film, contrast, zoom, position and blur
+    const sd = {...s, film:s.dfilm || filmOf(s), contrast:s.dcontrast || 0};
+    const ds = detailScale(s, side, mb), sw = side.w/ds, sh = side.h/ds;
+    const cx = s.dcx ?? detail.x, cy = s.dcy ?? detail.y;
+    const sx0 = Math.min(Math.max(0, cx*iw - sw/2), iw - sw), sy0 = Math.min(Math.max(0, cy*ih - sh/2), ih - sh);
+    const blur = ds > 1 ? Math.max(20, s.blur ?? 40) : (s.blur ?? 40);    // enlarged past its pixels: blur stays on
+    ctx.save(); ctx.beginPath(); ctx.rect(side.x, side.y, side.w, side.h); ctx.clip(); photoFilter(ctx, sd);
+    const dsrc = photoSrc(sd);
+    if (blur > 0) blurred(ctx, dsrc, sx0, sy0, sw, sh, side.x, side.y, side.w, side.h, blur);
+    else ctx.drawImage(dsrc, sx0, sy0, sw, sh, side.x, side.y, side.w, side.h);
+    ctx.restore();
+    if (ctx.canvas === stage){ STAGE_PHOTO = {...main, dw:mw_, dh:mh_}; STAGE_SIDE = {...side, ds}; }
     ctx.restore(); return;
   }
   const b0 = Math.max(w/iw, h/ih);
@@ -629,7 +660,7 @@ T.push({
     // picture row
     const top = n ? y0 + (n - 1)*lead + Ts*0.3 + 60 : M + s.offset;
     const ix = X[3], iw = X[9] - X[3], ih = Math.min(iw*0.62, H*0.34);
-    drawPhoto(ctx, s, c, ix, top, iw, ih);
+    drawPhoto(ctx, s, c, ix, top, iw, ih, X[5]);
     if (s.logo) drawLogo(ctx, c, M, top, 56);
     setF(ctx, TEXT, 500, 28); ctx.fillStyle = c.mute;
     if (d.time) dt(ctx, d.time, M, top + ih - 120);
@@ -774,7 +805,7 @@ T.push({
     });
     if (s.logo) drawLogo(ctx, c, M, ry - 60 - 64, 64);
     const iy = ry + 64 + 42*4 + 30;
-    drawPhoto(ctx, s, c, M, iy, CW, H - M - iy);
+    drawPhoto(ctx, s, c, M, iy, CW, H - M - iy, M + CW/3);
   }
 });
 
@@ -847,7 +878,7 @@ T.push({
     const e2 = col([d.date && d.date.replace(/\n/g,' '), d.time], tx, cx3 - tx - 50);
     const e3 = col([d.contact, d.url], W - M, W - M - cx3, 'right');
     const iy = Math.max(e1, e2, e3) - 38 + 50;
-    drawPhoto(ctx, s, c, M, iy, CW, H - M - iy);
+    drawPhoto(ctx, s, c, M, iy, CW, H - M - iy, tx);
   }
 });
 
@@ -860,7 +891,7 @@ T.push({
   draw(ctx, d, s, c){
     const M = s.margin, CW = W - 2*M, wt = WEIGHTS[s.weight];
     const ph = {x:W*0.4, y:H*0.5, w:W - M - W*0.4, h:H*0.31};
-    drawPhoto(ctx, s, c, ph.x, ph.y, ph.w, ph.h);
+    drawPhoto(ctx, s, c, ph.x, ph.y, ph.w, ph.h, ph.x + ph.w/3);
     ctx.fillStyle = c.fg;
     // date
     const dl = (d.date || '').split('\n').filter(Boolean);
@@ -993,8 +1024,11 @@ function check(t, d){
   if (L.lineup && d.lineup.length > L.lineup) over.push(`max ${L.lineup} names`);
   if (t.photo && !photo) notes.push('needs a photo');
   const fr = FRAMES[t.id];
-  if (t.photo && photo && !isPlaceholder && fr && !settingsFor(t).magic && (photo.naturalWidth < fr.w - 1 || photo.naturalHeight < fr.h - 1))
-    over.push(`photo too small, needs ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px or Magic fit`);
+  if (t.photo && photo && !isPlaceholder && fr){
+    const need = settingsFor(t).magic ? magicParts(fr.x, fr.y, fr.w, fr.h, fr.split).main : fr;
+    if (photo.naturalWidth < need.w - 1 || photo.naturalHeight < need.h - 1)
+      over.push(`photo too small, needs ${Math.ceil(need.w)}×${Math.ceil(need.h)} px` + (settingsFor(t).magic ? ' for Magic fit' : ' or Magic fit'));
+  }
   if (BROKEN[t.id] && BROKEN[t.id].length) over.push('text collides');
   return {ok: !drops.length && !over.length, drops, over, notes};
 }
@@ -1037,7 +1071,7 @@ const BROKEN = {};
 let raf = 0;
 function render(){ cancelAnimationFrame(raf); raf = requestAnimationFrame(doRender); }
 function doRender(){
-  STAGE_PHOTO = null;
+  STAGE_PHOTO = null; STAGE_SIDE = null;
   const d = parsed(), t = tplById(state.tpl), s = settingsFor(t);
   const scheme = state.scheme[t.id] || t.defaults.scheme;
   const issues = paint(stage.getContext('2d'), t, d, s, scheme, state.logo);
@@ -1107,12 +1141,29 @@ function renderUI(t, s, scheme, d){
   set('weight', s.weight, WEIGHT_NAMES[WEIGHTS[s.weight]]);
   set('offset', s.offset, s.offset + 'px');
   document.getElementById('s_film').value = filmOf(s);
+  // Magic fit: one set of controls per section
+  const mg = !!(s.magic && t.photo);
+  document.getElementById('magicBox').style.display = mg ? '' : 'none';
+  document.getElementById('sharpLbl').style.display = mg ? '' : 'none';
+  if (mg){
+    document.getElementById('d_film').value = s.dfilm || filmOf(s);
+    const dc = s.dcontrast || 0; document.getElementById('d_contrast').value = dc; document.getElementById('vd_contrast').textContent = (dc > 0 ? '+' : '') + dc;
+    const needBlur = !!(STAGE_SIDE && STAGE_SIDE.ds > 1);
+    const bl = needBlur ? Math.max(20, s.blur ?? 40) : (s.blur ?? 40);
+    const be = document.getElementById('d_blur'); be.min = needBlur ? 20 : 0; be.value = bl;
+    document.getElementById('vd_blur').textContent = bl ? bl + 'px' : 'off';
+    document.getElementById('d_zoom').value = s.dzoom || 300; document.getElementById('vd_zoom').textContent = (s.dzoom || 300) + '%';
+    document.getElementById('blurNote').textContent = needBlur
+      ? 'At this zoom the detail is enlarged past the photo’s own pixels, so blur stays at 20px or more. Drag in the blurred section to move it, scroll to zoom.'
+      : 'Your photo is sharp enough at this zoom, so blur can go down to off. Drag in the blurred section to move it, scroll to zoom.';
+  }
   set('contrast', s.contrast || 0, (s.contrast > 0 ? '+' : '') + (s.contrast || 0));
   set('zoom', s.zoom, s.zoom + '%'); set('px', s.px); set('py', s.py);
   const usesPhoto = t.photo;
-  document.getElementById('s_zoom').max = maxZoom(FRAMES[t.id]);
+  const frz = FRAMES[t.id];
+  document.getElementById('s_zoom').max = maxZoom(frz && s.magic ? magicParts(frz.x, frz.y, frz.w, frz.h, frz.split).main : frz);
   const mb = document.getElementById('magic'); mb.classList.toggle('on', !!s.magic); mb.disabled = !usesPhoto || !photo; mb.textContent = s.magic ? 'Magic fit: on' : 'Magic fit';
-  ['s_zoom','s_px','s_py'].forEach(id => document.getElementById(id).disabled = !usesPhoto || !!s.magic);
+  ['s_zoom','s_px','s_py'].forEach(id => document.getElementById(id).disabled = !usesPhoto);
   document.getElementById('s_film').disabled = document.getElementById('s_contrast').disabled = !usesPhoto && !t.photoOptional;
   document.getElementById('logoOn').checked = state.logo;
 }
@@ -1207,6 +1258,10 @@ document.getElementById('exRestore').onclick = () => {
   document.getElementById('s_' + k).addEventListener('input', e => setS(k, +e.target.value));
 });
 document.getElementById('s_film').addEventListener('change', e => { setS('film', e.target.value); });
+document.getElementById('d_film').addEventListener('change', e => setS('dfilm', e.target.value));
+document.getElementById('d_contrast').addEventListener('input', e => setS('dcontrast', +e.target.value));
+document.getElementById('d_blur').addEventListener('input', e => setS('blur', +e.target.value));
+document.getElementById('d_zoom').addEventListener('input', e => setS('dzoom', +e.target.value));
 function setS(k, v){ const id = state.tpl; state.settings[id] = {...(state.settings[id] || {}), [k]: v}; save(); render(); }
 document.getElementById('reset').onclick = () => { delete state.settings[state.tpl]; delete state.scheme[state.tpl]; save(); render(); };
 document.querySelectorAll('#schemes button').forEach(b => b.onclick = () => { state.scheme[state.tpl] = b.dataset.s; save(); render(); });
@@ -1302,9 +1357,10 @@ document.getElementById('photo').addEventListener('change', e => {
     const iw = img.naturalWidth, ih = img.naturalHeight, size = `${iw}×${ih} px`;
     const fills = !fr || (iw >= fr.w - 1 && ih >= fr.h - 1);
     // Magic fit shows the whole photo un-enlarged: it needs to match the box on one side only
-    const magicOk = fr && (iw >= fr.w - 1 || ih >= fr.h - 1);
+    const mp = fr ? magicParts(fr.x, fr.y, fr.w, fr.h, fr.split).main : null;
+    const magicOk = mp && iw >= mp.w - 1 && ih >= mp.h - 1;
     if (!fills && !magicOk){
-      msg.textContent = `Rejected: ${size} is too small. This layout needs at least ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px, or ${Math.ceil(fr.w)} px wide or ${Math.ceil(fr.h)} px tall for Magic fit.`;
+      msg.textContent = `Rejected: ${size} is too small. This layout needs at least ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px, or ${Math.ceil(mp.w)}×${Math.ceil(mp.h)} px for Magic fit.`;
       msg.classList.add('bad'); e.target.value = ''; return;
     }
     photo = img; isPlaceholder = false; detail = findDetail(img); document.getElementById('nextPh').style.display = 'none';
@@ -1312,7 +1368,7 @@ document.getElementById('photo').addEventListener('change', e => {
     else {
       if (t.photo) state.settings[t.id] = {...(state.settings[t.id] || {}), magic:true};
       msg.classList.add('bad');
-      msg.textContent = `Accepted with Magic fit: ${size} can't fill this layout's ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px box without being enlarged, which would look soft. Magic fit shows the whole photo at full sharpness and fills the gap with a blurred detail.` + (t.photo ? ' Magic fit is now on for this layout.' : '');
+      msg.textContent = `Accepted with Magic fit: ${size} can't fill this layout's ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px box without being enlarged, which would look soft. Magic fit splits the box on the layout's grid: the photo fills the larger section at full sharpness and a zoomed, blurred detail fills the other.` + (t.photo ? ' Magic fit is now on for this layout.' : '');
       save();
     }
     render();
@@ -1349,18 +1405,26 @@ function findDetail(img){
 
 // drag to move, scroll / pinch to zoom
 function toCanvas(e){ const r = stage.getBoundingClientRect(); return {x:(e.clientX - r.left)*W/r.width, y:(e.clientY - r.top)*H/r.height}; }
-function inPhoto(p){ const r = STAGE_PHOTO; return photo && r && !r.magic && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; }
+const inRect = (p, r) => r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+function inPhoto(p){ return photo && inRect(p, STAGE_PHOTO); }
+function inSide(p){ return photo && inRect(p, STAGE_SIDE); }
 let drag = null;
 stage.addEventListener('pointerdown', e => {
-  const p = toCanvas(e); if (!inPhoto(p)) return;
+  const p = toCanvas(e); const side = inSide(p); if (!side && !inPhoto(p)) return;
   const s = settingsFor(tplById(state.tpl));
-  drag = {x:p.x, y:p.y, px:s.px, py:s.py}; stage.setPointerCapture(e.pointerId); stage.style.cursor = 'grabbing';
+  drag = {x:p.x, y:p.y, px:s.px, py:s.py, side, dcx:s.dcx ?? detail.x, dcy:s.dcy ?? detail.y}; stage.setPointerCapture(e.pointerId); stage.style.cursor = 'grabbing';
 });
 stage.addEventListener('pointermove', e => {
   const p = toCanvas(e);
-  if (!drag){ stage.style.cursor = inPhoto(p) ? 'grab' : ''; return; }
-  const r = STAGE_PHOTO; if (!r) return;
+  if (!drag){ stage.style.cursor = inPhoto(p) || inSide(p) ? 'grab' : ''; return; }
   const id = state.tpl, cur = state.settings[id] || {};
+  if (drag.side){
+    const r = STAGE_SIDE; if (!r) return;
+    const c01 = v => Math.max(0, Math.min(1, v));
+    state.settings[id] = {...cur, dcx:c01(drag.dcx - (p.x - drag.x)/(r.ds*photo.naturalWidth)), dcy:c01(drag.dcy - (p.y - drag.y)/(r.ds*photo.naturalHeight))};
+    render(); return;
+  }
+  const r = STAGE_PHOTO; if (!r) return;
   const clamp = v => Math.max(0, Math.min(100, v));
   state.settings[id] = {...cur,
     px: r.dw > r.w + 1 ? clamp(drag.px + (p.x - drag.x)/(r.w - r.dw)*100) : (cur.px ?? 50),
@@ -1369,7 +1433,14 @@ stage.addEventListener('pointermove', e => {
 });
 stage.addEventListener('pointerup', () => { if (drag){ drag = null; stage.style.cursor = 'grab'; save(); } });
 stage.addEventListener('wheel', e => {
-  const p = toCanvas(e); if (!inPhoto(p)) return;
+  const p = toCanvas(e);
+  if (inSide(p)){
+    e.preventDefault();
+    const s = settingsFor(tplById(state.tpl));
+    setS('dzoom', Math.max(100, Math.min(800, Math.round((s.dzoom || 300) * Math.exp(-e.deltaY*(e.ctrlKey ? 0.01 : 0.002))))));
+    return;
+  }
+  if (!inPhoto(p)) return;
   e.preventDefault();
   const s = settingsFor(tplById(state.tpl)), mz = maxZoom(STAGE_PHOTO);
   const z = Math.max(100, Math.min(mz, Math.round(s.zoom * Math.exp(-e.deltaY*(e.ctrlKey ? 0.01 : 0.002)))));
