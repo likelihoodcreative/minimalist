@@ -58,8 +58,11 @@
   textarea{overflow:hidden}
   .dt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .hm{display:flex!important;align-items:center;gap:4px;margin:0!important;color:var(--fg)!important;font-size:13px!important}
-  .hm select{padding:6px 4px}
+  .hm select{padding-left:8px}
   select,input[type=date],input[type=time]{width:100%;border:1px solid var(--line);background:#fff;padding:6px 8px;font:inherit;border-radius:0}
+  select{-webkit-appearance:none;appearance:none;padding-right:30px!important;
+    background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23111' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 10px center}
+  select:disabled{opacity:.4}
 </style>
 </head>
 <body>
@@ -81,10 +84,10 @@
     </div>
     <div class="dt">
       <label><span>Formato</span><select id="dh_fmt">
-        <option value="long">25 de agosto</option>
-        <option value="weekday">lunes 25 de agosto</option>
-        <option value="short">25 ago</option>
-        <option value="num">25.08</option>
+        <option value="long" title="25 de agosto">A</option>
+        <option value="weekday" title="lunes 25 de agosto">B</option>
+        <option value="short" title="25 ago">C</option>
+        <option value="num" title="25.08">D</option>
       </select></label>
       <label class="check" style="margin-top:20px"><input type="checkbox" id="dh_year"> Año</label>
     </div>
