@@ -100,7 +100,7 @@
     <h1>Minimalist</h1>
     <div class="fontstate" id="fontState">Loading fonts…</div>
 
-    <div class="row" style="margin-top:18px"><button id="startAgain">Start again</button></div>
+    <div class="row" style="margin-top:18px"><button id="loadSample">Load sample text</button><button id="startAgain">Clear all text</button></div>
     <h2>Brief</h2>
     <div id="aiBanner" class="banner" style="display:none">
       <span id="aiBannerText">I can help organise your information here if you’re running the latest Chrome with Gemini Nano, Chrome’s built-in AI, installed.</span>
@@ -111,7 +111,7 @@
     <input type="file" id="briefFile" accept=".txt,.md,text/plain" style="display:none">
     <p class="hint" id="briefNote"></p>
     <div id="titleIdeas" class="ideas" style="display:none"></div>
-    <h2>Examples for this layout</h2>
+    <h2 id="exHead">Examples for this layout</h2>
     <div class="row"><button id="exOpt" class="primary">Show me the optimum</button></div>
     <div class="row" style="margin-top:6px"><button id="exMax">Show me the maximum</button><button id="exMin">Show me the minimum</button></div>
     <div class="row" style="margin-top:6px"><button id="exRestore" style="display:none">Restore my text</button></div>
@@ -624,7 +624,7 @@ T.push({
 T.push({
   id:'corners', min:['title'], name:'Corners', tags:'optional photo, any shape', photoOptional:true,
   fields:['title','subtitle','date','time','venue','address','contact','url','smallprint','body'],
-  limits:{title:36, subtitle:30, body:140}, photo:false,
+  limits:{title:36, subtitle:30, body:140, smallprint:50}, photo:false,
   defaults:{scale:100, weight:5, margin:60, offset:0, grid:false, scheme:'light'},
   draw(ctx, d, s, c){
     const M = s.margin, wt = WEIGHTS[s.weight], CW = W - 2*M;
@@ -762,7 +762,7 @@ T.push({
 T.push({
   id:'workshop', bgPhoto:true, min:['title','date'], name:'Workshop', tags:'type only · long body',
   fields:['title','subtitle','body','lineup','date','time','venue','address','contact','url','smallprint'],
-  limits:{title:30, subtitle:60, body:240, lineup:6}, photo:false,
+  limits:{title:30, subtitle:60, body:240, lineup:6, smallprint:70}, photo:false,
   defaults:{scale:100, weight:4, margin:70, offset:0, grid:false, scheme:'light'},
   draw(ctx, d, s, c){
     if (!d.title && d.subtitle) d = {...d, title:d.subtitle, subtitle:''};
@@ -830,7 +830,7 @@ T.push({
 T.push({
   id:'exhibition', min:['title','date'], name:'Exhibition', tags:'1 photo · big numeral',
   fields:['title','subtitle','date','time','venue','address','contact','url','smallprint'],
-  limits:{title:70, subtitle:70}, photo:true,
+  limits:{title:70, subtitle:70, smallprint:40}, photo:true,
   defaults:{scale:100, weight:6, margin:110, offset:0, grid:false, scheme:'grey', zoom:100, px:50, py:50},
   draw(ctx, d, s, c){
     const M = s.margin, CW = W - 2*M, wt = WEIGHTS[s.weight];
@@ -1003,7 +1003,7 @@ T.push({
 T.push({
   id:'modular', bgPhoto:true, min:['title','date'], name:'Modular grid', tags:'type only · cells',
   fields:['title','subtitle','date','time','body','venue','address','lineup','smallprint'],
-  limits:{title:40, subtitle:40, body:220, lineup:3}, photo:false,
+  limits:{title:40, subtitle:40, body:220, lineup:3, smallprint:50}, photo:false,
   defaults:{scale:100, weight:6, margin:40, offset:0, grid:true, scheme:'light'},
   draw(ctx, d, s, c){
     const M = s.margin, wt = WEIGHTS[s.weight];
@@ -1090,6 +1090,7 @@ function check(t, d){
   if (L.subtitle && d.subtitle.length > L.subtitle) over.push('subtitle too long');
   if (L.body && d.body.length > L.body) over.push('body too long');
   if (L.lineup && d.lineup.length > L.lineup) over.push(`max ${L.lineup} names`);
+  if (L.smallprint && d.smallprint.length > L.smallprint) over.push('small print too long');
   if (t.photo && !photo) notes.push('needs a photo');
   const fr = FRAMES[t.id];
   if (t.photo && photo && !isPlaceholder && fr){
@@ -1338,7 +1339,7 @@ function markFields(t, d){
       else el.readOnly = !used;
       el.dataset.why = used ? '' : why;
     }));
-    if (['title','subtitle','body'].includes(f)){
+    if (['title','subtitle','body','smallprint'].includes(f)){
       const el = document.getElementById('f_' + f);
       if (used && L[f]){ el.maxLength = L[f]; el.dataset.limit = `${t.name} takes up to ${L[f]} characters for the ${LABELS[f]}.`; }
       else { el.removeAttribute('maxlength'); el.dataset.limit = ''; }
@@ -1653,6 +1654,7 @@ async function ingestBrief(text){
       ['title','subtitle','venue','address','contact','url','smallprint'].forEach(f => { if (keep(a[f])) r.data[f] = keep(a[f]); });
       if (keep(a.body)) r.data.body = keep(a.body);
       const lim = (tplById(state.tpl).limits || {}).body;
+      if (keep(a.bodyShort)) r.bodyShort = keep(a.bodyShort);
       if (lim && r.data.body && r.data.body.length > lim && keep(a.bodyShort)) r.data.body = keep(a.bodyShort);
       if (Array.isArray(a.names) && a.names.length) r.data.lineup = a.names.filter(n => keep(n.name)).map(n => keep(n.name) + ' | ' + keep(n.detail)).join('\n');
       if (!r.dh.from && /^\d{4}-\d{2}-\d{2}$/.test(a.date)) r.dh.from = a.date;
@@ -1666,6 +1668,8 @@ async function ingestBrief(text){
   state.data = {title:'', subtitle:'', venue:'', address:'', lineup:'', body:'', contact:'', url:'', smallprint:'', ...r.data};
   state.dh = {...state.dh, from:'', to:'', h1:'', h2:'', m1:'00', m2:'00', ...r.dh};
   if (state.dh.to && state.dh.to !== state.dh.from && (state.dh.fmt === 'long' || state.dh.fmt === 'weekday')) state.dh.fmt = 'short';
+  document.getElementById('exHead').textContent = 'Your brief in this layout';
+  BRIEF = {data:{...state.data}, dh:{...state.dh}, ideas:[...new Set([state.data.title, ...ideas].filter(Boolean))], bodyShort:r.bodyShort || ''};
   syncForm(); save(); doRender();
   // pick the layout that shows the most of it
   const d = parsed(), filled = FIELDS.filter(f => f === 'lineup' ? d.lineup.length : d[f]);
@@ -1685,6 +1689,7 @@ document.getElementById('startAgain').onclick = () => {
   backup = {data:{...state.data}, dh:{...state.dh}};
   state.data = {title:'', subtitle:'', venue:'', address:'', lineup:'', body:'', contact:'', url:'', smallprint:''};
   state.dh = {...state.dh, from:'', to:'', h1:'', m1:'00', h2:'', m2:'00'};
+  BRIEF = null; document.getElementById('exHead').textContent = 'Examples for this layout';
   document.getElementById('briefText').value = ''; grow(document.getElementById('briefText'));
   document.getElementById('briefNote').textContent = '';
   document.getElementById('titleIdeas').style.display = 'none';
@@ -1694,15 +1699,72 @@ document.getElementById('startAgain').onclick = () => {
   document.getElementById('exNote').textContent = 'Everything cleared. Restore my text brings your text back.';
   toast('Cleared. Restore my text, under the example buttons, brings your text back.');
 };
+// Load sample text: the Cora brunch example
+document.getElementById('loadSample').onclick = () => {
+  backup = {data:{...state.data}, dh:{...state.dh}};
+  BRIEF = null; document.getElementById('exHead').textContent = 'Examples for this layout';
+  state.data = {...SAMPLE}; state.dh = {...state.dh, ...SAMPLE_DH};
+  document.getElementById('briefNote').textContent = ''; document.getElementById('titleIdeas').style.display = 'none';
+  syncForm(); save(); render();
+  document.getElementById('exRestore').style.display = '';
+  document.getElementById('exNote').textContent = 'Sample text loaded. Restore my text brings yours back.';
+};
 document.getElementById('briefGo').onclick = () => ingestBrief(document.getElementById('briefText').value);
 document.getElementById('briefFileBtn').onclick = () => document.getElementById('briefFile').click();
 document.getElementById('briefFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   const txt = await f.text(); document.getElementById('briefText').value = txt; grow(document.getElementById('briefText')); ingestBrief(txt); e.target.value = '';
 });
+// after a brief is organised, the example buttons show YOUR information at each length
+let BRIEF = null;
+function fitSentences(text, limit){
+  if (!limit || text.length <= limit) return text;
+  const parts = text.split(/(?<=[.!?])\s+|\s+\/\s+/);
+  let out = '';
+  for (const p of parts){ const next = out ? out + (/[.!?]$/.test(out) ? ' ' : ' / ') + p : p; if (next.length > limit) break; out = next; }
+  return out || cut(text, limit);
+}
+function briefExample(kind, t){
+  const L = t.limits || {}, want = kind === 'min' ? t.min : t.fields, src = BRIEF.data, data = {};
+  for (const f of FIELDS){
+    if (f === 'date' || f === 'time') continue;
+    if (!want.includes(f)){ data[f] = ''; continue; }
+    if (f === 'lineup'){
+      const rows = (src.lineup || '').split('\n').filter(r => r.replace('|', '').trim());
+      data.lineup = rows.slice(0, kind === 'min' ? 1 : (L.lineup || rows.length)).join('\n'); continue;
+    }
+    const v = (src[f] || '').trim(); if (!v){ data[f] = ''; continue; }
+    if (f === 'title' && kind !== 'max'){
+      const lim = L.title ? (kind === 'opt' ? Math.round(L.title*0.8) : L.title) : 0;
+      data.title = [v, ...BRIEF.ideas].find(x => !lim || x.length <= lim) || cut(v, L.title); continue;
+    }
+    if (f === 'smallprint'){
+      // a credit line whose @handles are already shown as names is left out of the optimum
+      const hs = v.match(/@[\w.]+/g) || [], shown = (data.lineup || '').toLowerCase();
+      if (kind === 'opt' && hs.length && hs.every(h => shown.includes(h.toLowerCase()))){ data.smallprint = ''; continue; }
+      data.smallprint = L.smallprint && v.length > L.smallprint ? cut(v, L.smallprint - 1) + '…' : v; continue;
+    }
+    if (f === 'body') data.body = kind === 'max' ? fitSentences(v, L.body) : fitSentences(BRIEF.bodyShort && kind === 'min' ? BRIEF.bodyShort : v, L.body ? Math.round(L.body*0.7) : 200);
+    else data[f] = cut(v, L[f]);
+  }
+  const d = BRIEF.dh, hasDate = want.includes('date'), hasTime = want.includes('time') && (kind !== 'min' || t.min.includes('time'));
+  return {data, dh:{...state.dh, from:hasDate ? d.from : '', to:hasDate && kind === 'max' ? d.to : '',
+    h1:hasTime ? d.h1 : '', m1:d.m1 || '00', h2:hasTime && kind !== 'min' ? d.h2 : '', m2:d.m2 || '00'}};
+}
 function applyExample(kind){
   const t = tplById(state.tpl), L = t.limits || {};
   if (!backup) backup = {data:{...state.data}, dh:{...state.dh}};
+  if (BRIEF){
+    const ex = briefExample(kind, t);
+    state.data = {...state.data, ...ex.data}; state.dh = ex.dh;
+    if (state.dh.to && state.dh.to !== state.dh.from && (state.dh.fmt === 'long' || state.dh.fmt === 'weekday')) state.dh.fmt = 'short';
+    syncForm(); save(); render();
+    const missing = (kind === 'min' ? t.min : t.fields).filter(f => f === 'date' ? !BRIEF.dh.from : f === 'time' ? !BRIEF.dh.h1 : !(BRIEF.data[f] || '').trim());
+    document.getElementById('exRestore').style.display = '';
+    document.getElementById('exNote').textContent = (kind === 'opt' ? `Your brief, at the length ${t.name} looks best.` : kind === 'max' ? `Your brief, as much as ${t.name} can show.` : `Your brief, the least ${t.name} needs.`)
+      + (missing.length ? ` Your brief has no ${missing.map(f => LABELS[f]).join(', ')}.` : '');
+    return;
+  }
   const want = kind === 'min' ? t.min : t.fields;
   const data = {};
   for (const f of FIELDS){
