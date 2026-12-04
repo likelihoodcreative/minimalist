@@ -84,10 +84,12 @@
   .tags{font-size:10px;color:var(--mute)}
   .lineup{margin:0 0 10px}
   .lineup .lbl{display:block;font-size:11px;color:var(--mute);margin-bottom:4px}
-  .lrow{display:grid;grid-template-columns:1fr 1fr 28px;gap:6px;margin-bottom:6px}
+  .lrow{display:grid;grid-template-columns:1fr 1fr 28px;gap:6px;margin-bottom:6px;align-items:start}
+  .lrow button{height:34px}
   .lrow button{padding:0;border-color:var(--line);color:var(--mute)}
   button.small{padding:5px 10px;font-size:11px}
   textarea{overflow:hidden}
+  textarea.one{resize:none}
   .dt{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .hm{display:flex!important;align-items:center;gap:4px;margin:0!important;color:var(--fg)!important;font-size:13px!important}
   .hm select{padding-left:8px}
@@ -122,7 +124,7 @@
     <h2>Event info</h2>
     <label class="check"><input type="checkbox" id="logoOn"> Use logo SVG instead of “cora”</label>
     <label><span>Title</span><textarea id="f_title" rows="2"></textarea></label>
-    <label><span>Subtitle</span><input type="text" id="f_subtitle"></label>
+    <label><span>Subtitle</span><textarea id="f_subtitle" rows="1" class="one"></textarea></label>
     <div class="dt">
       <label><span>Fecha</span><input type="date" id="dh_from"></label>
       <label><span>Hasta <em>optional</em></span><input type="date" id="dh_to"></label>
@@ -146,7 +148,7 @@
       <option value="clock">19:00</option>
     </select></label>
     <p class="hint" id="dtPreview" style="margin:-2px 0 14px"></p>
-    <label><span>Venue</span><input type="text" id="f_venue"></label>
+    <label><span>Venue</span><textarea id="f_venue" rows="1" class="one"></textarea></label>
     <label><span>Address</span><textarea id="f_address" rows="2"></textarea></label>
     <div class="lineup"><span class="lbl">Names / lineup</span>
       <div id="lineupRows"></div>
@@ -154,9 +156,9 @@
     </div>
     <label><span>Body text</span><textarea id="f_body" rows="3"></textarea>
       <p class="hint">Wrap words in *asterisks* to set them grey (Bleed index).</p></label>
-    <label><span>Contact</span><input type="text" id="f_contact"></label>
-    <label><span>URL</span><input type="text" id="f_url"></label>
-    <label><span>Small print</span><input type="text" id="f_smallprint"></label>
+    <label><span>Contact</span><textarea id="f_contact" rows="1" class="one"></textarea></label>
+    <label><span>URL</span><textarea id="f_url" rows="1" class="one"></textarea></label>
+    <label><span>Small print</span><textarea id="f_smallprint" rows="1" class="one"></textarea></label>
     <p class="hint">Line breaks you type in Title, Date and Address are kept.</p>
 
     <h2 id="photoHead">Photo <b class="natag" id="photoTag"></b></h2>
@@ -1402,6 +1404,7 @@ function markFields(t, d){
       const el = document.getElementById('f_' + f);
       if (used && L[f]){ el.maxLength = L[f]; el.dataset.limit = `${t.name} takes up to ${L[f]} characters for the ${LABELS[f]}.`; }
       else { el.removeAttribute('maxlength'); el.dataset.limit = ''; }
+      if (el.dataset.sized !== String(used && L[f] ? L[f] : 0)){ el.dataset.sized = String(used && L[f] ? L[f] : 0); sizeToLimit(el, used && L[f]); }
     }
   }
   const pt = document.getElementById('photoTag');
@@ -1467,10 +1470,22 @@ FIELDS.filter(f => !['date','time','lineup'].includes(f)).forEach(f => {
   el.value = state.data[f] || '';
   el.addEventListener('input', () => { state.data[f] = el.value; if (el.tagName === 'TEXTAREA') grow(el); save(); render(); });
 });
+// one-line fields wrap on screen to show everything, but take no line breaks
+document.querySelectorAll('textarea.one').forEach(el => {
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+  el.addEventListener('input', () => { if (/\n/.test(el.value)){ const p = el.selectionStart; el.value = el.value.replace(/\s*\n\s*/g, ' '); el.selectionStart = el.selectionEnd = p; state.data[el.id.slice(2)] = el.value; } });
+});
+// a field with a character limit is always tall enough to show that many characters
+function sizeToLimit(el, limit){
+  if (!limit){ el.style.minHeight = ''; return; }
+  const v = el.value, sample = 'Mmmmm nnnnn ooooo '.repeat(Math.ceil(limit/18)).slice(0, limit);
+  el.style.minHeight = ''; el.style.height = 'auto'; el.value = sample;
+  const h = el.scrollHeight + 2; el.value = v; el.style.minHeight = h + 'px'; grow(el);
+}
 // textareas grow to show all their text
 function grow(el){ el.style.height = 'auto'; el.style.height = (el.scrollHeight + 2) + 'px'; }
 requestAnimationFrame(() => document.querySelectorAll('aside textarea').forEach(grow));
-window.addEventListener('resize', () => document.querySelectorAll('aside textarea').forEach(grow));
+window.addEventListener('resize', () => { document.querySelectorAll('aside textarea').forEach(el => { el.dataset.sized = ''; grow(el); }); render(); });
 
 // names / lineup: rows of name + detail
 function getRows(){ return (state.data.lineup || '').split('\n').map(l => { const [n, ...r] = l.split('|'); return {name:(n || '').trim(), detail:r.join('|').trim()}; }); }
@@ -1480,13 +1495,16 @@ function drawRows(){
   const rows = getRows();
   rows.forEach((r, i) => {
     const row = document.createElement('div'); row.className = 'lrow';
-    const n = document.createElement('input'); n.type = 'text'; n.placeholder = 'Name'; n.value = r.name;
-    const dd = document.createElement('input'); dd.type = 'text'; dd.placeholder = 'Detail'; dd.value = r.detail;
+    const mk = (ph, v) => { const el = document.createElement('textarea'); el.rows = 1; el.className = 'one'; el.placeholder = ph; el.value = v;
+      el.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+      el.addEventListener('input', () => { el.value = el.value.replace(/\s*\n\s*/g, ' '); grow(el); }); return el; };
+    const n = mk('Name', r.name), dd = mk('Detail', r.detail);
     const x = document.createElement('button'); x.textContent = '×'; x.title = 'Remove row';
     const upd = () => { const all = getRows(); all[i] = {name:n.value, detail:dd.value}; setRows(all); };
     n.oninput = upd; dd.oninput = upd;
     x.onclick = () => { const all = getRows(); all.splice(i, 1); if (!all.length) all.push({name:'', detail:''}); setRows(all); drawRows(); };
     row.append(n, dd, x); box.append(row);
+    requestAnimationFrame(() => { grow(n); grow(dd); });
   });
 }
 document.getElementById('addRow').onclick = () => {
