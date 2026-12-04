@@ -1182,7 +1182,7 @@ function applyExample(kind){
   }
   state.data = {...state.data, ...data};
   state.dh = kind === 'max'
-    ? {...state.dh, from:want.includes('date') ? '2026-11-29' : '', to:'2026-12-06', fmt:'weekday', year:true,
+    ? {...state.dh, from:want.includes('date') ? '2026-11-29' : '', to:'2026-12-06', fmt:'short', year:true,
        h1:want.includes('time') ? '12' : '', m1:'30', h2:'17', m2:'30', tfmt:'hs'}
     : {...state.dh, from:want.includes('date') ? '2026-11-23' : '', to:'', fmt:'long', year:false, h1:'', h2:''};
   syncForm();
@@ -1196,6 +1196,7 @@ function syncForm(){
   FIELDS.filter(f => !['date','time','lineup'].includes(f)).forEach(f => { const el = document.getElementById('f_' + f); el.value = state.data[f] || ''; if (el.tagName === 'TEXTAREA') grow(el); });
   DH.forEach(k => { const el = document.getElementById('dh_' + k); if (el.type === 'checkbox') el.checked = !!state.dh[k]; else el.value = state.dh[k] ?? ''; });
   drawRows();
+  syncFmtOptions();
 }
 document.getElementById('exMax').onclick = () => applyExample('max');
 document.getElementById('exMin').onclick = () => applyExample('min');
@@ -1270,6 +1271,13 @@ state.dh = {...SAMPLE_DH, ...(state.dh || {})};
   for (let h = 0; h < 24; h++) el.add(new Option(pad2(h), pad2(h))); });
 ['m1','m2'].forEach(k => { const el = document.getElementById('dh_' + k);
   for (let m = 0; m < 60; m += 5) el.add(new Option(pad2(m), pad2(m))); });
+// a date range only allows the short formats C and D
+function syncFmtOptions(){
+  const range = !!(state.dh.from && state.dh.to && state.dh.to !== state.dh.from);
+  const sel = document.getElementById('dh_fmt');
+  [...sel.options].forEach(o => { const off = range && (o.value === 'long' || o.value === 'weekday'); o.disabled = off; o.hidden = off; });
+  if (range && (state.dh.fmt === 'long' || state.dh.fmt === 'weekday')){ state.dh.fmt = 'short'; sel.value = 'short'; }
+}
 function dateText(){ const g = state.dh; return fmtDate(pd(g.from), pd(g.to), g.fmt, g.year); }
 function timeText(){ const g = state.dh; return fmtTime(g.h1 ? g.h1 + ':' + g.m1 : '', g.h2 ? g.h2 + ':' + g.m2 : '', g.tfmt); }
 const DH = ['from','to','fmt','year','h1','m1','h2','m2','tfmt'];
@@ -1278,9 +1286,11 @@ DH.forEach(k => {
   if (el.type === 'checkbox') el.checked = !!state.dh[k]; else el.value = state.dh[k] ?? '';
   el.addEventListener(el.tagName === 'SELECT' || el.type === 'checkbox' ? 'change' : 'input', () => {
     state.dh[k] = el.type === 'checkbox' ? el.checked : el.value;
+    if (k === 'from' || k === 'to') syncFmtOptions();
     save(); render();
   });
 });
+syncFmtOptions();
 
 document.getElementById('photo').addEventListener('change', e => {
   const f = e.target.files[0]; if (!f) return;
