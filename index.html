@@ -935,7 +935,7 @@ T.push({
     const sc = s.scale/100;
     const stack = [];
     // small lines keep their size and wrap in their column rather than shrinking to one line
-    if (d.smallprint || d.time) stack.push({t:[d.smallprint, d.time].filter(Boolean).join(' · '), x:X[1], size:72, w:500, wrapW:W - M - X[1]});
+    if (d.smallprint) stack.push({t:d.smallprint, x:X[1], size:72, w:500, wrapW:W - M - X[1]});
     if (d.subtitle) stack.push({t:d.subtitle, x:X[2], size:80, w:500, wrapW:W - M - X[2]});
     if (d.venue) stack.push({t:d.venue, x:X[1], size:200*sc, w:wt, fit:W - M - X[1]});
     if (d.title) stack.push({t:d.title, x:M, size:380*sc, w:wt, fit:W - 2*M});
@@ -945,6 +945,9 @@ T.push({
       else { setF(ctx, DISP, o.w, o.size); o.lines = wrap(ctx, o.t, o.wrapW); }
     });
     let y = H - M + s.offset;
+    // time: bottom-left corner, on the date's baseline, same weight as the small lines
+    if (d.time){ setF(ctx, DISP, 500, 72); const tl = (d.time || '').split('\n'); const tw = X[1] - M - 40;
+      fitSize(ctx, DISP, 500, tl, () => tw, 72); tl.forEach((l, j) => dt(ctx, l, M, y - (tl.length - 1 - j)*ctx._size*1.05)); }
     for (let i = stack.length - 1; i >= 0; i--){
       const o = stack[i], lead = o.size*1.05;
       setF(ctx, DISP, o.w, o.size);
