@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Máquina de Retícula por @mxwlsn</title>
+<title>Grid Machine by @mxwlsn</title>
 <link rel="stylesheet" href="https://use.typekit.net/trb0tce.css">
 <style>
   :root{--bg:#f2f1ee;--fg:#111;--mute:#8a8a86;--line:#d9d8d3;--panel:#fafaf8}
@@ -110,8 +110,8 @@
 <body>
 <div class="app">
   <aside class="left">
-    <h1>Máquina de Retícula</h1>
-    <div class="byline">por @mxwlsn</div>
+    <h1>Grid Machine</h1>
+    <div class="byline">by @mxwlsn</div>
     <div class="fontstate" id="fontState">Loading fonts…</div>
     <div class="lang" id="langBox"><button data-l="es">ES</button><button data-l="en">EN</button></div>
 
@@ -252,7 +252,7 @@ const W = 2160, H = 2700;
 /* ---------- language: Spanish / English interface ---------- */
 let LANG = (() => { try { const v = localStorage.getItem('minimalist:lang'); if (v) return v; } catch(e){} return /^es/i.test(navigator.language || '') ? 'es' : 'en'; })();
 const L = (en, es) => (LANG === 'es' ? es : en);
-const STATIC_ES = {"Loading fonts…": "Cargando tipografías…", "Load sample text": "Cargar texto de ejemplo", "Clear all text": "Borrar todo el texto", "Organise into fields": "Ordenar en campos", "Upload .txt": "Subir .txt", "Examples for this layout": "Ejemplos para este diseño", "Show me the optimum": "Mostrame el óptimo", "Show me the maximum": "Mostrame el máximo", "Show me the minimum": "Mostrame el mínimo", "Restore my text": "Recuperar mi texto", "Event info": "Datos del evento", "Title": "Título", "Subtitle": "Subtítulo", "optional": "opcional", "Venue": "Lugar", "Address": "Dirección", "Names / lineup": "Nombres / lineup", "+ Add row": "+ Agregar fila", "Body text": "Texto", "Wrap words in *asterisks* to set them grey (Bleed index).": "Poné palabras entre *asteriscos* para que salgan en gris (Bleed index).", "Contact": "Contacto", "Small print": "Letra chica", "Line breaks you type in Title and Address are kept.": "Se respetan los saltos de línea en Título y Dirección.", "Photo": "Foto", "Upload photo": "Subir foto", "Remove photo": "Quitar foto", "Next placeholder photo": "Siguiente foto de muestra", "Drag the photo on the poster to move it, scroll or pinch to zoom.": "Arrastrá la foto en el póster para moverla; usá la rueda o pellizcá para el zoom.", "Photo section": "Sección foto", "Blurred section": "Sección desenfocada", "Film": "Película", "No film": "Sin película", "Ilford HP5 Plus 400 (black and white)": "Ilford HP5 Plus 400 (blanco y negro)", "Contrast": "Contraste", "Blur": "Desenfoque", "Photo as full-bleed background": "Foto de fondo a sangre", "None": "Ninguno", "Layouts": "Diseños", "Colour": "Color", "Black / cream": "Negro / crema", "White / black": "Blanco / negro", "Black / grey": "Negro / gris", "Adjust": "Ajustes", "(saved per layout)": "(se guarda por diseño)", "Headline size": "Tamaño del titular", "Weight": "Peso", "Headline offset": "Desplazamiento del titular", "Horizontal": "Horizontal", "Vertical": "Vertical", "Reset layout": "Restablecer diseño", "Export JPG": "Exportar JPG", "Delete problems to download": "Borrá los problemas para descargar", "Delete problems": "Borrar problemas", "Show me anyway": "Mostrame igual", "Paste a brief or caption: title, date, time, place, description…": "Pegá un brief o un texto: título, fecha, hora, lugar, descripción…", "Previous layout (←)": "Diseño anterior (←)", "Next layout (→)": "Diseño siguiente (→)", "Dismiss": "Cerrar", "Date": "Fecha", "Until": "Hasta", "Format": "Formato", "Year": "Año", "Time": "Hora", "Time format": "Formato hora", "Mark": "Isotipo"};
+const STATIC_ES = {"Loading fonts…": "Cargando tipografías…", "Load sample text": "Cargar texto de ejemplo", "Clear all text": "Borrar todo el texto", "Organise into fields": "Ordenar en campos", "Upload .txt": "Subir .txt", "Examples for this layout": "Ejemplos para este diseño", "Show me the optimum": "Mostrame el óptimo", "Show me the maximum": "Mostrame el máximo", "Show me the minimum": "Mostrame el mínimo", "Restore my text": "Recuperar mi texto", "Event info": "Datos del evento", "Title": "Título", "Subtitle": "Subtítulo", "optional": "opcional", "Venue": "Lugar", "Address": "Dirección", "Names / lineup": "Nombres / lineup", "+ Add row": "+ Agregar fila", "Body text": "Texto", "Wrap words in *asterisks* to set them grey (Bleed index).": "Poné palabras entre *asteriscos* para que salgan en gris (Bleed index).", "Contact": "Contacto", "Small print": "Letra chica", "Line breaks you type in Title and Address are kept.": "Se respetan los saltos de línea en Título y Dirección.", "Photo": "Foto", "Upload photo": "Subir foto", "Remove photo": "Quitar foto", "Next placeholder photo": "Siguiente foto de muestra", "Drag the photo on the poster to move it, scroll or pinch to zoom.": "Arrastrá la foto en el póster para moverla; usá la rueda o pellizcá para el zoom.", "Photo section": "Sección foto", "Blurred section": "Sección desenfocada", "Film": "Película", "No film": "Sin película", "Ilford HP5 Plus 400 (black and white)": "Ilford HP5 Plus 400 (blanco y negro)", "Contrast": "Contraste", "Blur": "Desenfoque", "Photo as full-bleed background": "Foto de fondo a sangre", "None": "Ninguno", "Layouts": "Diseños", "Colour": "Color", "Black / cream": "Negro / crema", "White / black": "Blanco / negro", "Black / grey": "Negro / gris", "Adjust": "Ajustes", "(saved per layout)": "(se guarda por diseño)", "Headline size": "Tamaño del titular", "Weight": "Peso", "Headline offset": "Desplazamiento del titular", "Horizontal": "Horizontal", "Vertical": "Vertical", "Reset layout": "Restablecer diseño", "Export JPG": "Exportar JPG", "Delete problems to download": "Borrá los problemas para descargar", "Delete problems": "Borrar problemas", "Show me anyway": "Mostrame igual", "Paste a brief or caption: title, date, time, place, description…": "Pegá un brief o un texto: título, fecha, hora, lugar, descripción…", "Previous layout (←)": "Diseño anterior (←)", "Next layout (→)": "Diseño siguiente (→)", "Dismiss": "Cerrar", "Date": "Fecha", "Until": "Hasta", "Format": "Formato", "Year": "Año", "Time": "Hora", "Time format": "Formato hora", "Mark": "Isotipo", "by @mxwlsn": "por @mxwlsn"};
 const DISP = 'neue-haas-grotesk-display', TEXT = 'neue-haas-grotesk-text';
 const STACK = ', "Helvetica Neue", Helvetica, Arial, sans-serif';
 let CAP = 0.72;                         // cap height ratio, measured once fonts load
@@ -2168,7 +2168,7 @@ document.getElementById('export').onclick = () => {
   document.getElementById('credit').classList.add('on');
 };
 let PENDING = null;
-const creditLine = () => L('Poster made with Máquina de Retícula by @mxwlsn', 'Póster hecho con Máquina de Retícula por @mxwlsn');
+const creditLine = () => L('Poster made with Grid Machine by @mxwlsn', 'Póster hecho con Grid Machine por @mxwlsn');
 async function copyText(t){
   try { await navigator.clipboard.writeText(t); return true; } catch(e){}
   const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.append(ta); ta.select();
@@ -2194,6 +2194,7 @@ function applyStatic(){
     if (x.n) x.n.nodeValue = x.raw.replace(x.k, v); else x.el.setAttribute(x.a, v);
   });
   document.documentElement.lang = LANG;
+  document.title = L('Grid Machine by @mxwlsn', 'Grid Machine por @mxwlsn');
   document.querySelectorAll('#langBox button').forEach(b => b.classList.toggle('on', b.dataset.l === LANG));
 }
 let FONT_OK = null;
