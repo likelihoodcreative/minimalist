@@ -854,14 +854,23 @@ T.push({
     const ns = Math.round(460*s.scale/100);
     setF(ctx, DISP, 700, ns);
     const nw = num ? mw(ctx, num) : 0;
-    if (num) dt(ctx, num, W - M, M + ns*CAP + s.offset, 'right');
+    let numBottom = M;
+    if (num){
+      const nb = M + ns*CAP + s.offset, inkW = dt(ctx, num, W - M, nb, 'right'); numBottom = nb;
+      // the month in full, set to the width of the numeral, right under it
+      if (d.month){
+        const ms = fitSize(ctx, DISP, 700, [d.month], () => inkW, 400);
+        numBottom = nb + ms*0.25 + ms*CAP;
+        dt(ctx, d.month, W - M, numBottom, 'right');
+      }
+    }
     const ts = Math.round(118*s.scale/100);
     setF(ctx, DISP, wt, ts);
     let y = M + 36 + 90 + ts*CAP + s.offset;
     const tw = Math.min(CW*0.66, CW - nw - 80);
     (d.title ? wrap(ctx, d.title, tw) : []).forEach(l => { dt(ctx, l, M, y); y += ts*1.02; });
     if (d.subtitle){ setF(ctx, DISP, 400, ts); wrap(ctx, d.subtitle, tw).forEach(l => { dt(ctx, l, M, y); y += ts*1.02; }); }
-    const ry = Math.max(H*0.41, y + 40);
+    const ry = Math.max(H*0.41, y + 40, numBottom + 80);
     ctx.fillRect(M, ry, CW, 3);
     const colsT = [
       [d.venue, ...lines(d.address)],
@@ -1077,6 +1086,7 @@ function settingsFor(t){
 function parsed(){
   const d = {...state.data};
   d.date = dateText(); d.time = timeText();
+  { const p0 = pd(state.dh.from); d.month = p0 ? MES[p0.m] : ''; }
   for (const k of FIELDS) d[k] = (d[k] || '').trim();
   d.bodyRich = d.body; d.body = d.body.replace(/\*/g, '');
   d.lineup = d.lineup.split('\n').map(l => { const [n, ...rest] = l.split('|'); return {name:(n || '').trim(), detail:rest.join('|').trim()}; }).filter(r => r.name || r.detail);
