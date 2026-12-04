@@ -48,6 +48,13 @@
   input[type=range]{width:100%;accent-color:#111}
   .check{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:12px}
   .check input{margin:0}
+  input[type=checkbox]{-webkit-appearance:none;appearance:none;width:16px;height:16px;flex:0 0 16px;margin:0;
+    border:1px solid var(--fg);background:#fff;border-radius:0;cursor:pointer;display:inline-grid;place-content:center}
+  input[type=checkbox]::after{content:"";width:9px;height:5px;border:solid #fff;border-width:0 0 1.6px 1.6px;transform:translateY(-1px) rotate(-45deg);opacity:0}
+  input[type=checkbox]:checked{background:var(--fg)}
+  input[type=checkbox]:checked::after{opacity:1}
+  input[type=checkbox]:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+  .check{cursor:pointer}
   #photoName{font-size:11px;color:var(--mute);margin-top:6px;line-height:1.4}
   #photoName.bad{color:#b00}
   #magic.on{background:var(--fg);color:#fff}
@@ -1094,7 +1101,7 @@ function paint(ctx, t, d, s, scheme, logo){
   return issues;
 }
 // Background photo: cover the whole poster, then lay just enough background colour over it
-// that the worst spot under any line of text still reads at 4.5:1 contrast.
+// that the worst spot under any line of text still reads at 7:1 contrast (WCAG AAA).
 const SCRATCH = document.createElement('canvas').getContext('2d');
 const lin = v => { v /= 255; return v <= 0.03928 ? v/12.92 : Math.pow((v + 0.055)/1.055, 2.4); };
 const lum = (r, g, b) => 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b);
@@ -1124,10 +1131,10 @@ function drawBackground(ctx, t, d, s, c){
         for (let xx = Math.max(0, Math.floor(b.x0/10)); xx < Math.min(216, Math.ceil(b.x1/10)); xx++){ const i = (yy*216 + xx)*4; samples.push([px[i], px[i+1], px[i+2]]); }
     });
     if (samples.length){
-      // the hardest pixels: brightest under light text, darkest under dark text (ignore the top 3% as noise)
+      // the hardest pixels: brightest under light text, darkest under dark text (ignore the top 1% as noise)
       samples.sort((p, q) => lum(...p) - lum(...q));
-      const worst = samples[light ? Math.floor(samples.length*0.97) : Math.floor(samples.length*0.03)];
-      const ok = al => ratio(Lf, lum(...worst.map((v, j) => v*(1 - al) + bg[j]*al))) >= 4.5;
+      const worst = samples[light ? Math.min(samples.length - 1, Math.floor(samples.length*0.99)) : Math.floor(samples.length*0.01)];
+      const ok = al => ratio(Lf, lum(...worst.map((v, j) => v*(1 - al) + bg[j]*al))) >= 7;
       let lo = 0, hi = 0.95;
       if (ok(0)) hi = 0; else for (let it = 0; it < 14; it++){ const mid = (lo + hi)/2; if (ok(mid)) hi = mid; else lo = mid; }
       a = hi;
