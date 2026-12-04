@@ -977,7 +977,7 @@ T.push({
 T.push({
   id:'modular', bgPhoto:true, min:['title','date'], name:'Modular grid', tags:'type only · cells',
   fields:['title','subtitle','date','time','body','venue','address','lineup','smallprint'],
-  limits:{title:40, subtitle:40, body:220, lineup:2}, photo:false,
+  limits:{title:40, subtitle:40, body:220, lineup:3}, photo:false,
   defaults:{scale:100, weight:6, margin:40, offset:0, grid:true, scheme:'light'},
   draw(ctx, d, s, c){
     const M = s.margin, wt = WEIGHTS[s.weight];
