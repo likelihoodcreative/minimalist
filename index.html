@@ -1572,12 +1572,36 @@ function parseBrief(text){
   }
   // bullet lines become names / lineup
   const bullets = rest.filter(x => !used.has(x.i) && /^[-–•*]\s+/.test(x.l));
-  if (!bullets.length && out.handles) out.data.lineup = out.handles.map(h => h + ' | ').join('\n');
+  // people named after "en diálogo con", "junto a", "con", "with"… become names, with the phrase as their detail
+  const NAME = "[A-ZÁÉÍÓÚÑ][a-záéíóúñü'’-]+(?:\\s+(?:de|del|la|las|los|van|von|da|di)?\\s*[A-ZÁÉÍÓÚÑ][a-záéíóúñü'’-]+){1,3}";
+  // trigger phrases, matching a capital first letter too ("En diálogo con", "Junto a")
+  const TRIG = ["en di[aá]logo con","en conversaci[oó]n con","conversaci[oó]n con","charla con","junto a","invitad[oa]s?:?","con la participaci[oó]n de","curad[oa] por","presentad[oa] por","in conversation with","with","feat\\.?","con","y","por"]
+    .map(t => `[${t[0]}${t[0].toUpperCase()}]${t.slice(1)}`).join('|');
+  const peopleRe = new RegExp(`(?:^|[\\s,(])(${TRIG})\\s+(${NAME}(?:\\s*(?:,|\\by\\b|&|\\band\\b)\\s*${NAME})*)`, 'g');
+  const people = [];
+  rest.filter(x => !used.has(x.i) && !/^[-–•*]\s+/.test(x.l)).forEach((x, k) => {
+    if (k === 0 && x === rest.find(y => !used.has(y.i))) return;          // the first line is the title, not a list of people
+    for (const m of x.l.matchAll(peopleRe)){
+      const trig = m[1].toLowerCase();
+      if (trig === 'y' && !people.length) continue;   // a bare 'y' only continues a list already started
+      if (/^(y|con|por|with)$/.test(trig) && !/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+\s+[A-ZÁÉÍÓÚÑ]/.test(m[2])) continue;   // short words need a full name after them
+      const role = /di[aá]logo/.test(trig) ? 'En diálogo' : /conversaci/.test(trig) ? 'En conversación' : /curad/.test(trig) ? 'Curaduría' : /invitad/.test(trig) ? 'Invitada' : '';
+      m[2].split(/\s*(?:,|\by\b|&|\band\b)\s*/).filter(n => n.split(/\s+/).length >= 2).forEach(n => { if (!people.some(p => p.n === n)) people.push({n, role}); });
+    }
+    // a line that is only the people phrase, and doesn't run on into the next line, is used up
+    const leftover = x.l.replace(peopleRe, ' ').replace(/[\s,.;:–—-]+/g, '');
+    if (people.length && !leftover && !/,\s*$/.test(x.l)) used.add(x.i);
+  });
+  if (!bullets.length && (people.length || out.handles))
+    out.data.lineup = [...people.map(p => p.n + ' | ' + p.role), ...(out.handles || []).map(h => h + ' | ')].join('\n');
   if (bullets.length){ out.data.lineup = bullets.map(x => { const t = x.l.replace(/^[-–•*]\s+/, ''); const [n, ...d] = t.split(/\s+[|—–-]\s+|:\s+/); return n + ' | ' + d.join(' '); }).join('\n'); bullets.forEach(x => used.add(x.i)); }
   // title: the first remaining line; a short second line becomes the subtitle
   const left = rest.filter(x => !used.has(x.i));
   if (left[0]){ out.data.title = left[0].l; used.add(left[0].i); }
-  if (left[1] && left[1].l.length <= 60 && !/[.!?]$/.test(left[1].l) && left[1].i === (left[0] && left[0].i + 1)){ out.data.subtitle = left[1].l; used.add(left[1].i); }
+  // a subtitle must stand on its own: short, not a sentence, not running on (ends in a comma) and not a list of people
+  const sub = left[1];
+  if (sub && sub.l.length <= 60 && !/[.!?,;:]$/.test(sub.l) && (/^[^a-záéíóúñ]/.test(sub.l) || /^x\s/.test(sub.l)) && !peopleRe.test(sub.l) && sub.i === (left[0] && left[0].i + 1)){ out.data.subtitle = sub.l; used.add(sub.i); }
+  peopleRe.lastIndex = 0;
   // everything else is the body
   const body = left.filter(x => !used.has(x.i)).map(x => x.l).join(' ');
   if (body) out.data.body = body;
@@ -1635,8 +1659,8 @@ async function aiParse(text){
     const today = ISO(new Date());
     const res = await session.prompt(`You sort an event brief into poster fields. Today is ${today}. Keep the brief's language and wording; do not invent facts. Leave a field empty if the brief does not say it.
 title: the event name, short and strong. titleOptions: up to 4 alternative titles, each under 40 characters, drawn from the brief.
-subtitle: a short supporting line if the brief has one. date/endDate: YYYY-MM-DD; if no year, the next time that date comes round. startTime/endTime: 24-hour HH:MM.
-venue: the place name. address: street, area, postcode, city. names: people, guests or partner accounts (e.g. @handles) with an optional role as detail.
+subtitle: a short standalone tagline only if the brief has one; never a sentence fragment, never a line ending in a comma, never a list of people (people go in names). date/endDate: YYYY-MM-DD; if no year, the next time that date comes round. startTime/endTime: 24-hour HH:MM.
+venue: the place name. address: street, area, postcode, city. names: every person, guest or partner account (e.g. @handles) named in the brief, one per entry, with their role as detail (e.g. 'En diálogo', 'Cocina').
 body: the description, as written. bodyShort: the same description cut to its key sentence, under 140 characters. contact: email or phone. url: website. smallprint: credits, thanks, entry conditions.
 
 Brief:
