@@ -364,6 +364,14 @@ function fitSize(ctx, fam, wt, lines, widthFor, max){
   return size;
 }
 const up = s => (s || '').toUpperCase();
+// Baseline offsets for stacked lines. Each step is the design's leading, opened up just enough
+// that a line's accents (À, É, Ñ…) clear the line above. rows: one array of strings per line.
+function lineSteps(ctx, rows, base){
+  const gap = ctx._size*0.06, ink = row => row.filter(Boolean).reduce((m, t) => { const k = ctx.measureText(t); return [Math.max(m[0], k.actualBoundingBoxAscent), Math.max(m[1], k.actualBoundingBoxDescent)]; }, [0, 0]);
+  const out = [0]; let prev = rows.length ? ink(rows[0]) : [0, 0];
+  for (let i = 1; i < rows.length; i++){ const cur = ink(rows[i]); out.push(out[i-1] + Math.max(base, cur[0] + prev[1] + gap)); prev = cur; }
+  return out;
+}
 const lines = s => (s || '').split(/\n|,\s*/).map(x => x.trim()).filter(Boolean);
 
 /* ---------- photo ---------- */
@@ -576,22 +584,24 @@ T.push({
     const lead = size*0.86;
     let y = M + size*CAP + s.offset;
     ctx.fillStyle = c.fg;
-    tl.forEach((l, i) => { dt(ctx, l, M + indent(i), y + i*lead); });
+    const tst = lineSteps(ctx, tl.map(l => [l]), lead);
+    tl.forEach((l, i) => { dt(ctx, l, M + indent(i), y + tst[i]); });
     // side note in the empty left area beside the indented lines
-    let noteY = y + half*lead - size*CAP + 10;
+    let noteY = y + (tst[half] ?? half*lead) - size*CAP + 10;
     if (ind){
       setF(ctx, TEXT, 500, 30); ctx.fillStyle = c.mute;
       let ny = noteY + 26;
       if (d.smallprint){ wrap(ctx, d.smallprint, ind - 60).forEach(l => { dt(ctx, l, M, ny); ny += 36; }); }
       if (s.logo){ drawLogo(ctx, c, M, ny + 10, 70); }
     }
-    y += Math.max(0, tl.length - 1)*lead;
+    y += tl.length ? tst[tl.length - 1] : 0;
     if (d.subtitle){
       setF(ctx, DISP, wt, size); ctx.fillStyle = c.fg;
       const sl = wordLines(up(d.subtitle));
       const ss = fitSize(ctx, DISP, wt, sl, () => CW, size);
+      const sst = lineSteps(ctx, sl.map(l => [l]), ss*0.86);
       y += size*0.5 + ss*0.86;
-      sl.forEach((l, i) => dt(ctx, l, M, y + i*ss*0.86));
+      sl.forEach((l, i) => dt(ctx, l, M, y + sst[i]));
     }
     // bottom block
     const leftRaw = [d.date, d.time].filter(Boolean).flatMap(x => x.split('\n'));
@@ -606,9 +616,10 @@ T.push({
       while (left.length > Math.max(3, right.length) && bs > 60){ bs = Math.floor(bs*0.9); setF(ctx, DISP, wt, bs); left = leftRaw.flatMap(x => wrap(ctx, x, CW*0.38)); }
       const n = Math.max(left.length, right.length);
       ctx.fillStyle = c.fg;
-      const bl = bs*0.86, top = H - M - (n - 1)*bl;
-      left.forEach((l, i) => dt(ctx, l, M, top + i*bl));
-      right.forEach((l, i) => dt(ctx, l, W - M, top + i*bl, 'right'));
+      const bl = bs*0.86, bst = lineSteps(ctx, Array.from({length:n}, (_, i) => [left[i], right[i]]), bl);
+      const top = H - M - bst[n - 1];
+      left.forEach((l, i) => dt(ctx, l, M, top + bst[i]));
+      right.forEach((l, i) => dt(ctx, l, W - M, top + bst[i], 'right'));
       const cap = [d.contact, d.url].filter(Boolean);
       if (cap.length){
         setF(ctx, TEXT, 500, 30); ctx.fillStyle = c.mute;
@@ -786,8 +797,9 @@ T.push({
     const lead = size*0.84;
     let y = M + size*CAP + s.offset;
     ctx.fillStyle = c.fg;
-    tl.forEach((l, i) => dt(ctx, l, M, y + i*lead));
-    y += Math.max(0, tl.length - 1)*lead + size*0.25;
+    const wst = lineSteps(ctx, tl.map(l => [l]), lead);
+    tl.forEach((l, i) => dt(ctx, l, M, y + wst[i]));
+    y += (tl.length ? wst[tl.length - 1] : 0) + size*0.25;
     if (d.subtitle){
       setF(ctx, DISP, 500, 112);
       wrap(ctx, d.subtitle, W - M - X2).forEach(l => { y += 112*1.05; dt(ctx, l, X2, y); });
@@ -1020,11 +1032,13 @@ T.push({
     const lead = size*0.9;
     ctx.fillStyle = c.fg;
     setF(ctx, DISP, wt, size);
-    (d.title ? wrap(ctx, up(d.title), colW) : []).forEach((l, i) => dt(ctx, l, M, M + size*CAP + i*lead + s.offset));
-    if (d.subtitle) wrap(ctx, up(d.subtitle), colW).forEach((l, i) => dt(ctx, l, RX, Y[0] + size*CAP + i*lead + s.offset));
+    const mt = d.title ? wrap(ctx, up(d.title), colW) : [], mts = lineSteps(ctx, mt.map(l => [l]), lead);
+    mt.forEach((l, i) => dt(ctx, l, M, M + size*CAP + mts[i] + s.offset));
+    if (d.subtitle){ const ms = wrap(ctx, up(d.subtitle), colW), mss = lineSteps(ctx, ms.map(l => [l]), lead); ms.forEach((l, i) => dt(ctx, l, RX, Y[0] + size*CAP + mss[i] + s.offset)); }
     if (d.lineup.length){
       const ll = d.lineup.flatMap(r => wrap(ctx, up([r.detail, r.name].filter(Boolean).join(' por ')), W - 2*M));
-      ll.forEach((l, i) => dt(ctx, l, M, H - M - (ll.length - 1 - i)*lead));
+      const lls = lineSteps(ctx, ll.map(l => [l]), lead);
+      ll.forEach((l, i) => dt(ctx, l, M, H - M - lls[ll.length - 1] + lls[i]));
     }
     setF(ctx, DISP, 500, 80);
     [up(d.date), up(d.time)].filter(Boolean).flatMap(x => wrap(ctx, x, colW)).forEach((l, i) => dt(ctx, l, W - M, M + 80*CAP + i*80*0.95, 'right'));
