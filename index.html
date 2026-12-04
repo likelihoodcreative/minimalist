@@ -1047,12 +1047,22 @@ document.getElementById('photo').addEventListener('change', e => {
     const t = tplById(state.tpl);
     // frame to fill: this layout's, or the smallest photo frame if this layout has none
     const fr = t.photo ? FRAMES[t.id] : T.filter(x => x.photo).map(x => FRAMES[x.id]).filter(Boolean).sort((a, b) => a.w*a.h - b.w*b.h)[0];
-    if (fr && (img.naturalWidth < fr.w - 1 || img.naturalHeight < fr.h - 1)){
-      msg.textContent = `Rejected: ${img.naturalWidth}×${img.naturalHeight} px is too small. This layout needs at least ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px.`;
+    const iw = img.naturalWidth, ih = img.naturalHeight, size = `${iw}×${ih} px`;
+    const fills = !fr || (iw >= fr.w - 1 && ih >= fr.h - 1);
+    // Magic fit shows the whole photo un-enlarged: it needs to match the box on one side only
+    const magicOk = fr && (iw >= fr.w - 1 || ih >= fr.h - 1);
+    if (!fills && !magicOk){
+      msg.textContent = `Rejected: ${size} is too small. This layout needs at least ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px, or ${Math.ceil(fr.w)} px wide or ${Math.ceil(fr.h)} px tall for Magic fit.`;
       msg.classList.add('bad'); e.target.value = ''; return;
     }
     photo = img; photoBW = makeBW(img); detail = findDetail(img);
-    msg.classList.remove('bad'); msg.textContent = `${f.name} · ${img.naturalWidth}×${img.naturalHeight} px`;
+    if (fills){ msg.classList.remove('bad'); msg.textContent = `${f.name} · ${size}`; }
+    else {
+      if (t.photo) state.settings[t.id] = {...(state.settings[t.id] || {}), magic:true};
+      msg.classList.add('bad');
+      msg.textContent = `Accepted with Magic fit: ${size} can't fill this layout's ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px box without being enlarged, which would look soft. Magic fit shows the whole photo at full sharpness and fills the gap with a blurred detail.` + (t.photo ? ' Magic fit is now on for this layout.' : '');
+      save();
+    }
     render();
   };
   img.src = URL.createObjectURL(f);
