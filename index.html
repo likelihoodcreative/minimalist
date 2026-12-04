@@ -69,6 +69,7 @@
   #photoHead{display:flex;gap:8px;align-items:baseline}
   .banner{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--fg);padding:9px 10px;margin:0 0 10px;font-size:11px;line-height:1.45;background:#fff}
   .banner span{flex:1}
+  .banner a{color:inherit;text-decoration:underline}
   .banner button{border:0;padding:0 2px;font-size:16px;line-height:1;background:transparent}
   .banner.ok{border-color:var(--line);color:var(--mute)}
   .ideas{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
@@ -1566,14 +1567,29 @@ async function checkAI(){
   try { if ('LanguageModel' in self) st = await LanguageModel.availability(AI_OPTS); } catch(e){ st = 'unavailable'; }
   AI_READY = st === 'available';
   let dismissed = false; try { dismissed = localStorage.getItem('minimalist:aiDismissed') === '1'; } catch(e){}
-  const msg = {
-    available:'Gemini Nano, Chrome’s built-in AI, is installed: briefs are organised with it, and nothing leaves your computer.',
-    downloadable:'This Chrome supports Gemini Nano, Chrome’s built-in AI, but it isn’t installed. Once it is, I can help organise your information here.',
-    downloading:'Chrome is downloading Gemini Nano, its built-in AI. When it finishes, reload and I can help organise your information here.',
-    unavailable:'This device can’t run Gemini Nano, Chrome’s built-in AI, so briefs are organised by pattern.',
-    none:'I can help organise your information here if you’re running the latest Chrome with Gemini Nano, Chrome’s built-in AI, installed.'
-  }[st] || 'I can help organise your information here if you’re running the latest Chrome with Gemini Nano, Chrome’s built-in AI, installed.';
-  txt.textContent = msg;
+  const yes = 'This tool will help organise your information here because you are running Chrome with Gemini Nano installed.';
+  const no = 'This tool can help organise your information here, but you need to be running the latest Chrome with Gemini Nano installed: ';
+  txt.innerHTML = '';
+  if (AI_READY) txt.textContent = yes;
+  else {
+    txt.append(no);
+    const a = document.createElement('a'); a.textContent = 'download it here'; a.href = '#';
+    if (st === 'downloadable' || st === 'downloading'){
+      // Gemini Nano is installed by Chrome itself, the first time a site asks for it after a click
+      a.onclick = async e => {
+        e.preventDefault(); a.replaceWith(document.createTextNode('downloading… 0%'));
+        const node = txt.lastChild;
+        try {
+          const ses = await LanguageModel.create({...AI_OPTS, monitor(m){ m.addEventListener('downloadprogress', ev => { node.textContent = `downloading… ${Math.round(ev.loaded*100)}%`; }); }});
+          ses.destroy && ses.destroy(); checkAI();
+        } catch(err){ node.textContent = 'the download didn’t start. Check Chrome’s requirements for built-in AI.'; }
+      };
+    } else if (st === 'unavailable'){
+      a.href = 'https://developer.chrome.com/docs/ai/get-started'; a.target = '_blank'; a.rel = 'noopener';
+      a.title = 'This device doesn’t meet Chrome’s requirements for Gemini Nano';
+    } else { a.href = 'https://www.google.com/chrome/'; a.target = '_blank'; a.rel = 'noopener'; }
+    txt.append(a, '.');
+  }
   banner.classList.toggle('ok', AI_READY);
   banner.style.display = dismissed ? 'none' : '';
 }
