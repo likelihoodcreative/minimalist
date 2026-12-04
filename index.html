@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Minimalist — Poster Maker</title>
+<title>Máquina de Retícula por @mxwlsn</title>
 <link rel="stylesheet" href="https://use.typekit.net/trb0tce.css">
 <style>
   :root{--bg:#f2f1ee;--fg:#111;--mute:#8a8a86;--line:#d9d8d3;--panel:#fafaf8}
@@ -15,6 +15,14 @@
   aside.left{border-right:1px solid var(--line)}
   aside.right{border-left:1px solid var(--line)}
   h1{font-family:neue-haas-grotesk-display,Helvetica,Arial,sans-serif;font-weight:600;font-size:22px;letter-spacing:-.01em;margin:0 0 4px}
+  .byline{font-size:12px;margin:-2px 0 6px}
+  .lang{display:flex;gap:0;margin:10px 0 0}
+  .lang button{padding:4px 10px;font-size:11px}
+  .lang button.on{background:var(--fg);color:#fff}
+  #credit{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20}
+  #credit.on{display:flex}
+  #credit div{background:#fff;max-width:420px;padding:24px;font-size:14px;line-height:1.5}
+  #credit p{margin:0 0 16px}
   h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:22px 0 10px;color:var(--mute)}
   label{display:block;margin:0 0 10px}
   label span{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-bottom:4px}
@@ -102,8 +110,10 @@
 <body>
 <div class="app">
   <aside class="left">
-    <h1>Minimalist</h1>
+    <h1>Máquina de Retícula</h1>
+    <div class="byline">por @mxwlsn</div>
     <div class="fontstate" id="fontState">Loading fonts…</div>
+    <div class="lang" id="langBox"><button data-l="es">ES</button><button data-l="en">EN</button></div>
 
     <div class="row" style="margin-top:18px"><button id="loadSample">Load sample text</button><button id="startAgain">Clear all text</button></div>
     <h2>Brief</h2>
@@ -130,23 +140,23 @@
     <label><span>Title</span><textarea id="f_title" rows="2"></textarea></label>
     <label><span>Subtitle</span><textarea id="f_subtitle" rows="1" class="one"></textarea></label>
     <div class="dt">
-      <label><span>Fecha</span><input type="date" id="dh_from"></label>
-      <label><span>Hasta <em>optional</em></span><input type="date" id="dh_to"></label>
+      <label><span>Date</span><input type="date" id="dh_from"></label>
+      <label><span>Until <em>optional</em></span><input type="date" id="dh_to"></label>
     </div>
     <div class="dt" style="grid-template-columns:3fr 1fr">
-      <label><span>Formato</span><select id="dh_fmt">
+      <label><span>Format</span><select id="dh_fmt">
         <option value="long">A</option>
         <option value="weekday">B</option>
         <option value="short">C</option>
         <option value="num">D</option>
       </select></label>
-      <label class="check" style="margin-top:22px"><input type="checkbox" id="dh_year"> Año</label>
+      <label class="check" style="margin-top:22px"><input type="checkbox" id="dh_year"> Year</label>
     </div>
     <div class="dt">
-      <label><span>Hora</span><span class="hm"><select id="dh_h1"></select><b>:</b><select id="dh_m1"></select></span></label>
-      <label><span>Hasta <em>optional</em></span><span class="hm"><select id="dh_h2"></select><b>:</b><select id="dh_m2"></select></span></label>
+      <label><span>Time</span><span class="hm"><select id="dh_h1"></select><b>:</b><select id="dh_m1"></select></span></label>
+      <label><span>Until <em>optional</em></span><span class="hm"><select id="dh_h2"></select><b>:</b><select id="dh_m2"></select></span></label>
     </div>
-    <label><span>Formato hora</span><select id="dh_tfmt">
+    <label><span>Time format</span><select id="dh_tfmt">
       <option value="h">19 h</option>
       <option value="hs">19 hs</option>
       <option value="clock">19:00</option>
@@ -163,14 +173,15 @@
     <label><span>Contact</span><textarea id="f_contact" rows="1" class="one"></textarea></label>
     <label><span>URL</span><textarea id="f_url" rows="1" class="one"></textarea></label>
     <label><span>Small print</span><textarea id="f_smallprint" rows="1" class="one"></textarea></label>
-    <p class="hint">Line breaks you type in Title, Date and Address are kept.</p>
+    <p class="hint">Line breaks you type in Title and Address are kept.</p>
 
     <h2 id="photoHead">Photo <b class="natag" id="photoTag"></b></h2>
-    <input type="file" id="photo" accept="image/*">
+    <input type="file" id="photo" accept="image/*" style="display:none">
+    <div class="row"><button id="photoBtn">Upload photo</button></div>
     <div class="row" style="margin-top:8px"><button id="magic">Magic fit</button><button id="clearPhoto">Remove photo</button></div>
     <p class="sec" id="sharpLbl" style="display:none">Photo section</p>
     <label style="margin-top:12px"><span>Film</span><select id="s_film">
-      <option value="none">None</option>
+      <option value="none">No film</option>
       <option value="portra">Kodak Portra 400</option>
       <option value="hp5">Ilford HP5 Plus 400 (black and white)</option>
     </select></label>
@@ -179,7 +190,7 @@
     <div id="magicBox" style="display:none">
       <p class="sec">Blurred section</p>
       <label><span>Film</span><select id="d_film">
-        <option value="none">None</option>
+        <option value="none">No film</option>
         <option value="portra">Kodak Portra 400</option>
         <option value="hp5">Ilford HP5 Plus 400 (black and white)</option>
       </select></label>
@@ -198,6 +209,7 @@
     <div id="stageWrap"><canvas id="stage" width="2160" height="2700"></canvas>
       <div id="fixBar" style="display:none"><button id="fixBtn" class="primary">Delete problems</button><button id="showAnyway">Show me anyway</button></div></div>
     <div id="toast"></div>
+    <div id="credit"><div><p id="creditText"></p><button class="primary" id="creditOk">OK</button></div></div>
     <div class="nav">
       <button id="prev" title="Previous layout (←)">←</button>
       <div id="tname"></div>
@@ -236,6 +248,10 @@
    Minimalist poster maker. Canvas 2160 x 2700, JPG export.
    ============================================================ */
 const W = 2160, H = 2700;
+/* ---------- language: Spanish / English interface ---------- */
+let LANG = (() => { try { const v = localStorage.getItem('minimalist:lang'); if (v) return v; } catch(e){} return /^es/i.test(navigator.language || '') ? 'es' : 'en'; })();
+const L = (en, es) => (LANG === 'es' ? es : en);
+const STATIC_ES = {"Loading fonts…": "Cargando tipografías…", "Load sample text": "Cargar texto de ejemplo", "Clear all text": "Borrar todo el texto", "Organise into fields": "Ordenar en campos", "Upload .txt": "Subir .txt", "Examples for this layout": "Ejemplos para este diseño", "Show me the optimum": "Mostrame el óptimo", "Show me the maximum": "Mostrame el máximo", "Show me the minimum": "Mostrame el mínimo", "Restore my text": "Recuperar mi texto", "Event info": "Datos del evento", "Title": "Título", "Subtitle": "Subtítulo", "optional": "opcional", "Venue": "Lugar", "Address": "Dirección", "Names / lineup": "Nombres / lineup", "+ Add row": "+ Agregar fila", "Body text": "Texto", "Wrap words in *asterisks* to set them grey (Bleed index).": "Poné palabras entre *asteriscos* para que salgan en gris (Bleed index).", "Contact": "Contacto", "Small print": "Letra chica", "Line breaks you type in Title and Address are kept.": "Se respetan los saltos de línea en Título y Dirección.", "Photo": "Foto", "Upload photo": "Subir foto", "Remove photo": "Quitar foto", "Next placeholder photo": "Siguiente foto de muestra", "Drag the photo on the poster to move it, scroll or pinch to zoom.": "Arrastrá la foto en el póster para moverla; usá la rueda o pellizcá para el zoom.", "Photo section": "Sección foto", "Blurred section": "Sección desenfocada", "Film": "Película", "No film": "Sin película", "Ilford HP5 Plus 400 (black and white)": "Ilford HP5 Plus 400 (blanco y negro)", "Contrast": "Contraste", "Blur": "Desenfoque", "Photo as full-bleed background": "Foto de fondo a sangre", "None": "Ninguno", "Layouts": "Diseños", "Colour": "Color", "Black / cream": "Negro / crema", "White / black": "Blanco / negro", "Black / grey": "Negro / gris", "Adjust": "Ajustes", "(saved per layout)": "(se guarda por diseño)", "Headline size": "Tamaño del titular", "Weight": "Peso", "Headline offset": "Desplazamiento del titular", "Horizontal": "Horizontal", "Vertical": "Vertical", "Reset layout": "Restablecer diseño", "Export JPG": "Exportar JPG", "Delete problems to download": "Borrá los problemas para descargar", "Delete problems": "Borrar problemas", "Show me anyway": "Mostrame igual", "Paste a brief or caption: title, date, time, place, description…": "Pegá un brief o un texto: título, fecha, hora, lugar, descripción…", "Previous layout (←)": "Diseño anterior (←)", "Next layout (→)": "Diseño siguiente (→)", "Dismiss": "Cerrar", "Date": "Fecha", "Until": "Hasta", "Format": "Formato", "Year": "Año", "Time": "Hora", "Time format": "Formato hora"};
 const DISP = 'neue-haas-grotesk-display', TEXT = 'neue-haas-grotesk-text';
 const STACK = ', "Helvetica Neue", Helvetica, Arial, sans-serif';
 let CAP = 0.72;                         // cap height ratio, measured once fonts load
@@ -248,7 +264,9 @@ const SCHEMES = {
   grey: {bg:'#dadada', fg:'#1d1d1d'}
 };
 const FIELDS = ['title','subtitle','date','time','venue','address','lineup','body','contact','url','smallprint'];
-const LABELS = {title:'title',subtitle:'subtitle',date:'date',time:'time',venue:'venue',address:'address',lineup:'names/lineup',body:'body text',contact:'contact',url:'URL',smallprint:'small print'};
+const LABELS_EN = {title:'title',subtitle:'subtitle',date:'date',time:'time',venue:'venue',address:'address',lineup:'names/lineup',body:'body text',contact:'contact',url:'URL',smallprint:'small print'};
+const LABELS_ES = {title:'título',subtitle:'subtítulo',date:'fecha',time:'hora',venue:'lugar',address:'dirección',lineup:'nombres',body:'texto',contact:'contacto',url:'URL',smallprint:'letra chica'};
+const LABELS = new Proxy({}, {get:(_, k) => (LANG === 'es' ? LABELS_ES : LABELS_EN)[k]});
 
 /* ---------- logo ---------- */
 const LOGO_FALLBACK = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 230"><path d="M.72,5.95h21.87v196.84h83.84v21.26H.72V5.95Z"/><path d="M212.5,177.31c0,27.62-21.6,48.96-48.57,48.96s-49.22-21.990-49.22-49.35,22.25-49.23,48.96-49.23S212.5,148.64,212.5,177.31ZM132.77,177.31c0,19.11,14.41,31.81,31.03,31.81s30.640-14,30.64-31.94-12.96-32.34-30.9-32.34C146.65,144.84,132.77,157.93,132.77,177.31Z"/><path d="M320.12,176.26c0,12.7-1.83,23.31-11.25,34.44-9.17,10.73-20.56,15.71-35.48,15.71-31.29,0-50.93-23.18-50.93-49.89s20.68-48.7,50.4-48.7c18.59,0,30.51,6.55,40.59,17.55l-12.57,12.43c-7.99-8.38-16.76-12.83-27.890-12.83-18.85,0-32.47,14.4-32.47,31.82s14.8,32.46,33.65,32.46c12.44,0,20.69-5.1,25.79-15.97h-27.23v-17.02H320.12Z"/><path d="M549.28,115c0,64.09-50.12,114.52-114.820,114.52s-115.13-52.55-115.13-113.61c0-65,50.43-115.43,113.3-115.43C498.85.48,549.28,50,549.28,115ZM342.11,115.910c0,53.77,42.53,92.34,91.74,92.34s92.65-38.88,92.650-93.55-44.35-92.95-92.65-92.95S342.11,60.02,342.11,115.910Z"/></svg>`;
@@ -408,7 +426,7 @@ function loadPlaceholder(i){
 loadPlaceholder(0);
 function showPhotoName(){
   const m = document.getElementById('photoName');
-  if (isPlaceholder && photo){ m.classList.remove('bad'); m.textContent = `Placeholder photo ${phIndex + 1} of ${PLACEHOLDERS.length}. Upload your own to replace it.`; }
+  if (isPlaceholder && photo){ m.classList.remove('bad'); m.textContent = L(`Placeholder photo ${phIndex + 1} of ${PLACEHOLDERS.length}. Upload your own to replace it.`, `Foto de muestra ${phIndex + 1} de ${PLACEHOLDERS.length}. Subí la tuya para reemplazarla.`); }
   document.getElementById('nextPh').style.display = isPlaceholder ? '' : 'none';
 }
 
@@ -583,6 +601,7 @@ function cols(M, n){ const cw = (W - 2*M)/n; return Array.from({length:n+1}, (_,
    fields: what the layout can show. limits: max chars / rows.
    ============================================================ */
 const T = [];
+const TAGS_ES = {stack:'solo tipografía', corners:'foto opcional, cualquier formato', bleed:'1 foto · título largo', workshop:'solo tipografía · texto largo', exhibition:'1 foto · número grande', zurich:'listados · solo tipografía', product:'1 foto · logotipo', darkphoto:'1 foto · nombres', modular:'solo tipografía · celdas'};
 
 /* 1 — Stack */
 T.push({
@@ -1161,20 +1180,20 @@ function check(t, d){
     const filled = f === 'lineup' ? d.lineup.length > 0 : !!d[f];
     if (filled && !t.fields.includes(f)) drops.push(LABELS[f]);
   }
-  const L = t.limits || {};
-  if (L.title && d.title.length > L.title) over.push('title too long');
-  if (L.subtitle && d.subtitle.length > L.subtitle) over.push('subtitle too long');
-  if (L.body && d.body.length > L.body) over.push('body too long');
-  if (L.lineup && d.lineup.length > L.lineup) over.push(`max ${L.lineup} names`);
-  if (L.smallprint && d.smallprint.length > L.smallprint) over.push('small print too long');
-  if (t.photo && !photo) notes.push('needs a photo');
+  const LIM = t.limits || {};
+  if (LIM.title && d.title.length > LIM.title) over.push(L('title too long', 'título muy largo'));
+  if (LIM.subtitle && d.subtitle.length > LIM.subtitle) over.push(L('subtitle too long', 'subtítulo muy largo'));
+  if (LIM.body && d.body.length > LIM.body) over.push(L('body too long', 'texto muy largo'));
+  if (LIM.lineup && d.lineup.length > LIM.lineup) over.push(L(`max ${LIM.lineup} names`, `máx. ${LIM.lineup} nombres`));
+  if (LIM.smallprint && d.smallprint.length > LIM.smallprint) over.push(L('small print too long', 'letra chica muy larga'));
+  if (t.photo && !photo) notes.push(L('needs a photo', 'necesita una foto'));
   const fr = FRAMES[t.id];
   if (t.photo && photo && !isPlaceholder && fr){
     const need = settingsFor(t).magic ? magicParts(fr.x, fr.y, fr.w, fr.h, fr.split).main : fr;
     if (photo.naturalWidth < need.w - 1 || photo.naturalHeight < need.h - 1)
-      over.push(`photo too small, needs ${Math.ceil(need.w)}×${Math.ceil(need.h)} px` + (settingsFor(t).magic ? ' for Magic fit' : ' or Magic fit'));
+      over.push(L(`photo too small, needs ${Math.ceil(need.w)}×${Math.ceil(need.h)} px`, `foto muy chica, necesita ${Math.ceil(need.w)}×${Math.ceil(need.h)} px`) + (settingsFor(t).magic ? L(' for Magic fit', ' para el ajuste mágico') : L(' or Magic fit', ' o ajuste mágico')));
   }
-  if (BROKEN[t.id] && BROKEN[t.id].length) over.push('text collides');
+  if (BROKEN[t.id] && BROKEN[t.id].length) over.push(L('text collides', 'el texto choca'));
   return {ok: !drops.length && !over.length, drops, over, notes};
 }
 
@@ -1244,13 +1263,13 @@ function findBreaks(boxes, M){
   const out = [], tol = 6, seen = new Set();
   for (const b of boxes){
     if (b.x0 < M - tol || b.x1 > W - M + tol || b.y0 < M - tol || b.y1 > H - M + tol){
-      const k = 'm' + b.t; if (!seen.has(k)){ seen.add(k); out.push({msg:`“${short(b.t)}” runs past the margin.`, texts:[b.t]}); }
+      const k = 'm' + b.t; if (!seen.has(k)){ seen.add(k); out.push({msg:L(`“${short(b.t)}” runs past the margin.`, `“${short(b.t)}” se sale del margen.`), texts:[b.t]}); }
     }
   }
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++){
     const a = boxes[i], b = boxes[j];
     if (a.x0 < b.x1 - tol && b.x0 < a.x1 - tol && a.y0 < b.y1 - tol && b.y0 < a.y1 - tol){
-      const k = a.t + '|' + b.t; if (!seen.has(k)){ seen.add(k); out.push({msg:`“${short(a.t)}” runs into “${short(b.t)}”.`, texts:[a.t, b.t]}); }
+      const k = a.t + '|' + b.t; if (!seen.has(k)){ seen.add(k); out.push({msg:L(`“${short(a.t)}” runs into “${short(b.t)}”.`, `“${short(a.t)}” choca con “${short(b.t)}”.`), texts:[a.t, b.t]}); }
     }
   }
   return out;
@@ -1266,11 +1285,13 @@ function doRender(){
   BROKEN[t.id] = issues;
   if (!issues.length || state.tpl !== SHOW_FOR) SHOW_FOR = null;
   if (issues.length && !SHOW_FOR) drawBroken(stage.getContext('2d'), t, issues);
-  const ex = document.getElementById('export'); ex.classList.toggle('locked', issues.length > 0);
-  ex.dataset.why = issues.length ? `Export is off: ${issues[0].msg} Fix it, or press Delete problems.` : '';
+  const fit = check(t, d), blocked = issues.length > 0 || !fit.ok;
+  const ex = document.getElementById('export'); ex.classList.toggle('locked', blocked);
+  ex.dataset.why = !issues.length && !fit.ok ? L(`Export is off: ${t.name} isn't a fit for your text (${[fit.drops.length ? 'no ' + fit.drops.join(', ') : '', ...fit.over].filter(Boolean).join(', ')}). Pick a layout marked as a fit, or change the text.`, `No se puede exportar: tu texto no entra en ${t.name} (${[fit.drops.length ? 'sin ' + fit.drops.join(', ') : '', ...fit.over].filter(Boolean).join(', ')}). Elegí un diseño donde entre, o cambiá el texto.`)
+    : issues.length ? L(`Export is off: ${issues[0].msg} Fix it, or press Delete problems.`, `No se puede exportar: ${issues[0].msg} Corregilo o tocá Borrar problemas.`) : '';
   document.getElementById('fixBar').style.display = issues.length && !SHOW_FOR ? '' : 'none';
   document.getElementById('needFix').style.display = issues.length && SHOW_FOR ? '' : 'none';
-  if (PHOTO_HIDDEN && !WAS_HIDDEN) toast('The photo is hidden: the names run more than 10% into the photo frame. Shorten or remove a name, or lower the headline size, and it comes back.');
+  if (PHOTO_HIDDEN && !WAS_HIDDEN) toast(L('The photo is hidden: the names run more than 10% into the photo frame. Shorten or remove a name, or lower the headline size, and it comes back.', 'La foto está oculta: los nombres entran más de un 10% en el marco de la foto. Acortá o quitá un nombre, o bajá el tamaño del titular, y vuelve.'));
   WAS_HIDDEN = PHOTO_HIDDEN;
   renderThumbs(d);
   renderUI(t, s, scheme, d);
@@ -1283,14 +1304,14 @@ function drawBroken(ctx, t, issues){
   const M = 160, w = W - 2*M;
   let y = M + 120;
   setF(ctx, DISP, 600, 120);
-  wrap(ctx, `${t.name} breaks with this text`, w).forEach(l => { dt(ctx, l, M, y); y += 120; });
+  wrap(ctx, L(`${t.name} breaks with this text`, `${t.name} se rompe con este texto`), w).forEach(l => { dt(ctx, l, M, y); y += 120; });
   y += 60;
   setF(ctx, TEXT, 500, 54);
   issues.slice(0, 6).forEach(({msg}) => { wrap(ctx, msg, w).forEach(l => { dt(ctx, l, M, y); y += 72; }); y += 24; });
-  if (issues.length > 6){ dt(ctx, `and ${issues.length - 6} more.`, M, y); y += 96; }
+  if (issues.length > 6){ dt(ctx, L(`and ${issues.length - 6} more.`, `y ${issues.length - 6} más.`), M, y); y += 96; }
   y += 60;
   ctx.fillStyle = '#9a9a96';
-  wrap(ctx, 'Shorten that text, lower the headline size, or pick another layout. Layouts that fit your text are shown in full on the right. Export is off until this is fixed. Delete problems clears the text causing it; Restore my text brings it back.', w).forEach(l => { dt(ctx, l, M, y); y += 72; });
+  wrap(ctx, L('Shorten that text, lower the headline size, or pick another layout. Layouts that fit your text are shown in full on the right. Export is off until this is fixed. Delete problems clears the text causing it; Restore my text brings it back.', 'Acortá ese texto, bajá el tamaño del titular o elegí otro diseño. Los diseños donde entra tu texto se ven completos a la derecha. No se puede exportar hasta corregirlo. Borrar problemas elimina el texto que lo causa; Recuperar mi texto lo trae de vuelta.'), w).forEach(l => { dt(ctx, l, M, y); y += 72; });
   ctx.restore();
 }
 // clicks on locked or disabled controls explain why; typing past a limit explains too
@@ -1310,7 +1331,7 @@ document.addEventListener('beforeinput', e => {
 document.addEventListener('paste', e => {
   const el = e.target; if (!el.dataset || !el.dataset.limit || !(el.maxLength > 0)) return;
   const add = (e.clipboardData.getData('text') || '').length, sel = (el.selectionEnd ?? 0) - (el.selectionStart ?? 0);
-  if (el.value.length - sel + add > el.maxLength) deny(el.dataset.limit + ' The rest of what you pasted was cut.');
+  if (el.value.length - sel + add > el.maxLength) deny(el.dataset.limit + L(' The rest of what you pasted was cut.', ' Lo que sobraba de lo pegado se cortó.'));
 });
 let SHOW_FOR = null;   // layout the user chose to see despite problems (export stays off)
 let toastT = 0;
@@ -1351,8 +1372,8 @@ function deleteProblems(){
   }
   syncForm(); save(); render();
   document.getElementById('exRestore').style.display = '';
-  document.getElementById('exNote').textContent = gone.length ? `Deleted to fix the layout: ${[...new Set(gone)].join(', ')}.` : 'Nothing could be deleted automatically. Shorten the text named on the poster.';
-  toast(gone.length ? `Deleted: ${[...new Set(gone)].join(', ')}. Restore my text brings it back.` : 'Nothing could be deleted automatically.');
+  document.getElementById('exNote').textContent = gone.length ? L(`Deleted to fix the layout: ${[...new Set(gone)].join(', ')}.`, `Borrado para que entre: ${[...new Set(gone)].join(', ')}.`) : L('Nothing could be deleted automatically. Shorten the text named on the poster.', 'No se pudo borrar nada automáticamente. Acortá el texto que aparece en el póster.');
+  toast(gone.length ? L(`Deleted: ${[...new Set(gone)].join(', ')}. Restore my text brings it back.`, `Borrado: ${[...new Set(gone)].join(', ')}. Recuperar mi texto lo trae de vuelta.`) : L('Nothing could be deleted automatically.', 'No se pudo borrar nada automáticamente.'));
 }
 function renderThumbs(d){
   const box = document.getElementById('thumbs');
@@ -1375,7 +1396,7 @@ function renderThumbs(d){
     const r = check(t, d);
     el.classList.toggle('on', t.id === state.tpl);
     el.classList.toggle('off', !r.ok);
-    const why = r.ok ? (r.notes.join(', ') || t.tags) : [r.drops.length ? 'no ' + r.drops.join(', ') : '', ...r.over].filter(Boolean).join(' · ');
+    const why = r.ok ? (r.notes.join(', ') || L(t.tags, TAGS_ES[t.id])) : [r.drops.length ? L('no ', 'sin ') + r.drops.join(', ') : '', ...r.over].filter(Boolean).join(' · ');
     el.querySelector('small').innerHTML = `<b>${t.name}</b>${why}`;
   });
 }
@@ -1401,18 +1422,18 @@ function fieldBoxes(){
 // tell the user why something can't be done, instead of letting it happen
 function deny(msg){ toast(msg); }
 function markFields(t, d){
-  const boxes = fieldBoxes(), L = t.limits || {};
+  const boxes = fieldBoxes(), LIM = t.limits || {};
   for (const f in boxes){
     const used = t.fields.includes(f);
-    boxes[f].forEach(b => { b.classList.toggle('na', !used); b.title = used ? '' : `${t.name} doesn't show this`; });
+    boxes[f].forEach(b => { b.classList.toggle('na', !used); b.title = used ? '' : L(`${t.name} doesn't show this`, `${t.name} no muestra esto`); });
     const tag = document.querySelector(`.natag[data-f="${f}"]`);
     let txt = '', over = false;
-    if (!used) txt = `not in ${t.name}`;
-    else if (f === 'lineup' && L.lineup){ txt = `${d.lineup.length} / ${L.lineup} rows`; over = d.lineup.length > L.lineup; }
-    else if (L[f]){ const n = (d[f] || '').length; txt = `${n} / ${L[f]}`; over = n > L[f]; }
+    if (!used) txt = L(`not in ${t.name}`, `no va en ${t.name}`);
+    else if (f === 'lineup' && LIM.lineup){ txt = L(`${d.lineup.length} / ${LIM.lineup} rows`, `${d.lineup.length} / ${LIM.lineup} filas`); over = d.lineup.length > LIM.lineup; }
+    else if (LIM[f]){ const n = (d[f] || '').length; txt = `${n} / ${LIM[f]}`; over = n > LIM[f]; }
     tag.textContent = txt; tag.classList.toggle('over', over);
     // lock the controls of fields this layout ignores; cap text at the layout's limit
-    const why = `${t.name} doesn't show ${LABELS[f]}. Pick a layout that does to use it.`;
+    const why = L(`${t.name} doesn't show ${LABELS[f]}. Pick a layout that does to use it.`, `${t.name} no muestra ${LABELS[f]}. Elegí un diseño que lo muestre para usarlo.`);
     boxes[f].forEach(b => b.querySelectorAll('input, textarea, select, button').forEach(el => {
       if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.tagName === 'BUTTON') el.classList.toggle('locked', !used);
       else el.readOnly = !used;
@@ -1420,13 +1441,13 @@ function markFields(t, d){
     }));
     if (['title','subtitle','body','smallprint'].includes(f)){
       const el = document.getElementById('f_' + f);
-      if (used && L[f]){ el.maxLength = L[f]; el.dataset.limit = `${t.name} takes up to ${L[f]} characters for the ${LABELS[f]}.`; }
+      if (used && LIM[f]){ el.maxLength = LIM[f]; el.dataset.limit = L(`${t.name} takes up to ${LIM[f]} characters for the ${LABELS[f]}.`, `${t.name} acepta hasta ${LIM[f]} caracteres en ${LABELS[f]}.`); }
       else { el.removeAttribute('maxlength'); el.dataset.limit = ''; }
-      if (el.dataset.sized !== String(used && L[f] ? L[f] : 0)){ el.dataset.sized = String(used && L[f] ? L[f] : 0); sizeToLimit(el, used && L[f]); }
+      if (el.dataset.sized !== String(used && LIM[f] ? LIM[f] : 0)){ el.dataset.sized = String(used && LIM[f] ? LIM[f] : 0); sizeToLimit(el, used && LIM[f]); }
     }
   }
   const pt = document.getElementById('photoTag');
-  pt.textContent = t.photo ? '' : t.photoOptional ? `optional in ${t.name}` : t.bgPhoto ? `optional background in ${t.name}` : `not in ${t.name}`;
+  pt.textContent = t.photo ? '' : t.photoOptional ? L(`optional in ${t.name}`, `opcional en ${t.name}`) : t.bgPhoto ? L(`optional background in ${t.name}`, `fondo opcional en ${t.name}`) : L(`not in ${t.name}`, `no va en ${t.name}`);
   document.getElementById('photoHead').nextElementSibling && ['photo','magic','clearPhoto','nextPh'].forEach(id => {
     const el = document.getElementById(id); if (el) el.closest('.row, input') && el.classList.toggle('na', !t.photo && !t.photoOptional && !t.bgPhoto);
   });
@@ -1435,11 +1456,11 @@ function renderUI(t, s, scheme, d){
   markFields(t, d);
   const avail = T.filter(x => check(x, d).ok);
   const i = avail.indexOf(t);
-  document.getElementById('tname').textContent = `${t.name}  ${i >= 0 ? (i+1) + ' / ' + avail.length : '(not a fit)'}`;
+  document.getElementById('tname').textContent = `${t.name}  ${i >= 0 ? (i+1) + ' / ' + avail.length : L('(not a fit)', '(no entra)')}`;
   const r = check(t, d);
   const msgs = [];
-  if (r.drops.length) msgs.push(`This layout doesn't show: ${r.drops.join(', ')}.`);
-  if (r.over.length) msgs.push(`This layout can't fit: ${r.over.join(', ')}.`);
+  if (r.drops.length) msgs.push(L(`This layout doesn't show: ${r.drops.join(', ')}.`, `Este diseño no muestra: ${r.drops.join(', ')}.`));
+  if (r.over.length) msgs.push(L(`This layout can't fit: ${r.over.join(', ')}.`, `En este diseño no entra: ${r.over.join(', ')}.`));
   (BROKEN[t.id] || []).slice(0, 3).forEach(m => msgs.push(m.msg));
   if (r.notes.length) msgs.push(r.notes.join(', ') + '.');
   document.getElementById('warn').textContent = msgs.join(' ');
@@ -1461,20 +1482,20 @@ function renderUI(t, s, scheme, d){
     const needBlur = !!(STAGE_SIDE && STAGE_SIDE.ds > 1);
     const bl = needBlur ? Math.max(20, s.blur ?? 40) : (s.blur ?? 40);
     const be = document.getElementById('d_blur'); be.min = needBlur ? 20 : 0; be.value = bl;
-    document.getElementById('vd_blur').textContent = bl ? bl + 'px' : 'off';
+    document.getElementById('vd_blur').textContent = bl ? bl + 'px' : L('off', 'sin');
     document.getElementById('d_zoom').value = s.dzoom || 300; document.getElementById('vd_zoom').textContent = (s.dzoom || 300) + '%';
     document.getElementById('blurNote').textContent = needBlur
-      ? 'At this zoom the detail is enlarged past the photo’s own pixels, so blur stays at 20px or more. Drag in the blurred section to move it, scroll to zoom.'
-      : 'Your photo is sharp enough at this zoom, so blur can go down to off. Drag in the blurred section to move it, scroll to zoom.';
+      ? L('At this zoom the detail is enlarged past the photo’s own pixels, so blur stays at 20px or more. Drag in the blurred section to move it, scroll to zoom.', 'Con este zoom el detalle se agranda más allá de los píxeles de la foto, así que el desenfoque queda en 20px o más. Arrastrá en la sección desenfocada para moverla; usá la rueda para el zoom.')
+      : L('Your photo is sharp enough at this zoom, so blur can go down to off. Drag in the blurred section to move it, scroll to zoom.', 'Tu foto tiene nitidez suficiente con este zoom, así que el desenfoque se puede sacar. Arrastrá en la sección desenfocada para moverla; usá la rueda para el zoom.');
   }
   set('contrast', conOf(s), (conOf(s) > 0 ? '+' : '') + conOf(s));
   set('zoom', s.zoom, s.zoom + '%'); set('px', s.px); set('py', s.py);
   const usesPhoto = t.photo || !!(t.bgPhoto && s.bg);
   const frz = FRAMES[t.id];
   document.getElementById('s_zoom').max = maxZoom(frz && s.magic ? magicParts(frz.x, frz.y, frz.w, frz.h, frz.split).main : frz);
-  const mb = document.getElementById('magic'); mb.classList.toggle('on', !!s.magic); mb.classList.toggle('locked', !t.photo || !photo); mb.dataset.why = !t.photo ? `${t.name} has no photo box, so Magic fit has nothing to fit.` : !photo ? 'Add a photo first.' : ''; mb.textContent = s.magic ? 'Magic fit: on' : 'Magic fit';
+  const mb = document.getElementById('magic'); mb.classList.toggle('on', !!s.magic); mb.classList.toggle('locked', !t.photo || !photo); mb.dataset.why = !t.photo ? L(`${t.name} has no photo box, so Magic fit has nothing to fit.`, `${t.name} no tiene caja de foto, así que el ajuste mágico no tiene nada que ajustar.`) : !photo ? L('Add a photo first.', 'Primero agregá una foto.') : ''; mb.textContent = s.magic ? L('Magic fit: on', 'Ajuste mágico: activado') : L('Magic fit', 'Ajuste mágico');
   ['s_zoom','s_px','s_py'].forEach(id => document.getElementById(id).disabled = !usesPhoto);
-  const photoWhy = t.bgPhoto && !s.bg ? `${t.name} has no photo unless you tick “Photo as full-bleed background”.` : t.photoOptional ? `${t.name} shows the whole photo, uncropped, so it can't be moved or zoomed.` : `${t.name} has no photo.`;
+  const photoWhy = t.bgPhoto && !s.bg ? L(`${t.name} has no photo unless you tick “Photo as full-bleed background”.`, `${t.name} no lleva foto salvo que marques “Foto de fondo a sangre”.`) : t.photoOptional ? L(`${t.name} shows the whole photo, uncropped, so it can't be moved or zoomed.`, `${t.name} muestra la foto entera, sin recortar, así que no se puede mover ni hacer zoom.`) : L(`${t.name} has no photo.`, `${t.name} no lleva foto.`);
   ['s_zoom','s_px','s_py','s_film','s_contrast'].forEach(id => { const el = document.getElementById(id); el.closest('label').dataset.why = photoWhy; });
   document.getElementById('s_film').disabled = document.getElementById('s_contrast').disabled = !usesPhoto && !t.photoOptional;
   document.getElementById('logoMode').value = logoMode(state.logo);
@@ -1516,8 +1537,8 @@ function drawRows(){
     const mk = (ph, v) => { const el = document.createElement('textarea'); el.rows = 1; el.className = 'one'; el.placeholder = ph; el.value = v;
       el.addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
       el.addEventListener('input', () => { el.value = el.value.replace(/\s*\n\s*/g, ' '); grow(el); }); return el; };
-    const n = mk('Name', r.name), dd = mk('Detail', r.detail);
-    const x = document.createElement('button'); x.textContent = '×'; x.title = 'Remove row';
+    const n = mk(L('Name', 'Nombre'), r.name), dd = mk(L('Detail', 'Detalle'), r.detail);
+    const x = document.createElement('button'); x.textContent = '×'; x.title = L('Remove row', 'Quitar fila');
     const upd = () => { const all = getRows(); all[i] = {name:n.value, detail:dd.value}; setRows(all); };
     n.oninput = upd; dd.oninput = upd;
     x.onclick = () => { const all = getRows(); all.splice(i, 1); if (!all.length) all.push({name:'', detail:''}); setRows(all); drawRows(); };
@@ -1527,8 +1548,8 @@ function drawRows(){
 }
 document.getElementById('addRow').onclick = () => {
   const t = tplById(state.tpl), lim = (t.limits || {}).lineup;
-  if (!t.fields.includes('lineup')) return deny(`${t.name} doesn't show names. Pick a layout that does to use them.`);
-  if (lim && parsed().lineup.length >= lim) return deny(`${t.name} takes up to ${lim} names, and you have ${lim}. Remove one, or pick a layout that takes more.`);
+  if (!t.fields.includes('lineup')) return deny(L(`${t.name} doesn't show names. Pick a layout that does to use them.`, `${t.name} no muestra nombres. Elegí un diseño que los muestre para usarlos.`));
+  if (lim && parsed().lineup.length >= lim) return deny(L(`${t.name} takes up to ${lim} names, and you have ${lim}. Remove one, or pick a layout that takes more.`, `${t.name} acepta hasta ${lim} nombres y ya tenés ${lim}. Quitá uno o elegí un diseño que acepte más.`));
   const all = getRows(); all.push({name:'', detail:''}); setRows(all); drawRows(); document.querySelector('#lineupRows .lrow:last-child input').focus(); };
 drawRows();
 
@@ -1688,22 +1709,22 @@ async function checkAI(){
   try { if ('LanguageModel' in self) st = await LanguageModel.availability(AI_OPTS); } catch(e){ st = 'unavailable'; }
   AI_READY = st === 'available';
   let dismissed = false; try { dismissed = localStorage.getItem('minimalist:aiDismissed') === '1'; } catch(e){}
-  const yes = 'This tool will help organise your information here because you are running Chrome with Gemini Nano installed.';
-  const no = 'This tool can help organise your information here, but you need to be running the latest Chrome with Gemini Nano installed: ';
+  const yes = L('This tool will help organise your information here because you are running Chrome with Gemini Nano installed.', 'Esta herramienta te va a ayudar a ordenar tu información porque usás Chrome con Gemini Nano instalado.');
+  const no = L('This tool can help organise your information here, but you need to be running the latest Chrome with Gemini Nano installed: ', 'Esta herramienta puede ayudarte a ordenar tu información, pero necesitás la última versión de Chrome con Gemini Nano instalado: ');
   txt.innerHTML = '';
   if (AI_READY) txt.textContent = yes;
   else {
     txt.append(no);
-    const a = document.createElement('a'); a.textContent = 'download it here'; a.href = '#';
+    const a = document.createElement('a'); a.textContent = L('download it here', 'descargalo acá'); a.href = '#';
     if (st === 'downloadable' || st === 'downloading'){
       // Gemini Nano is installed by Chrome itself, the first time a site asks for it after a click
       a.onclick = async e => {
         e.preventDefault(); a.replaceWith(document.createTextNode('downloading… 0%'));
         const node = txt.lastChild;
         try {
-          const ses = await LanguageModel.create({...AI_OPTS, monitor(m){ m.addEventListener('downloadprogress', ev => { node.textContent = `downloading… ${Math.round(ev.loaded*100)}%`; }); }});
+          const ses = await LanguageModel.create({...AI_OPTS, monitor(m){ m.addEventListener('downloadprogress', ev => { node.textContent = L(`downloading… ${Math.round(ev.loaded*100)}%`, `descargando… ${Math.round(ev.loaded*100)}%`); }); }});
           ses.destroy && ses.destroy(); checkAI();
-        } catch(err){ node.textContent = 'the download didn’t start. Check Chrome’s requirements for built-in AI.'; }
+        } catch(err){ node.textContent = L('the download didn’t start. Check Chrome’s requirements for built-in AI.', 'la descarga no empezó. Revisá los requisitos de Chrome para la IA integrada.'); }
       };
     } else if (st === 'unavailable'){
       a.href = 'https://developer.chrome.com/docs/ai/get-started'; a.target = '_blank'; a.rel = 'noopener';
@@ -1717,10 +1738,10 @@ async function checkAI(){
 document.getElementById('aiDismiss').onclick = () => { document.getElementById('aiBanner').style.display = 'none'; try { localStorage.setItem('minimalist:aiDismissed', '1'); } catch(e){} };
 checkAI();
 async function aiParse(text){
-  const t = tplById(state.tpl), L = t.limits || {};
+  const t = tplById(state.tpl), LIM = t.limits || {};
   const schema = {type:'object', properties:{
-    title:{type:'string', maxLength:L.title || 40}, titleOptions:{type:'array', items:{type:'string', maxLength:40}, maxItems:4},
-    subtitle:{type:'string', maxLength:L.subtitle || 60}, date:{type:'string', description:'YYYY-MM-DD or empty'}, endDate:{type:'string'},
+    title:{type:'string', maxLength:LIM.title || 40}, titleOptions:{type:'array', items:{type:'string', maxLength:40}, maxItems:4},
+    subtitle:{type:'string', maxLength:LIM.subtitle || 60}, date:{type:'string', description:'YYYY-MM-DD or empty'}, endDate:{type:'string'},
     startTime:{type:'string', description:'HH:MM 24h or empty'}, endTime:{type:'string'},
     venue:{type:'string'}, address:{type:'string'}, names:{type:'array', items:{type:'object', properties:{name:{type:'string'}, detail:{type:'string'}}, required:['name','detail']}, maxItems:6},
     body:{type:'string'}, bodyShort:{type:'string', maxLength:140}, contact:{type:'string'}, url:{type:'string'}, smallprint:{type:'string'}},
@@ -1743,7 +1764,7 @@ function showTitleIdeas(list){
   const box = document.getElementById('titleIdeas'); box.innerHTML = '';
   const ideas = [...new Set(list.map(x => (x || '').trim()).filter(Boolean))].slice(0, 5);
   if (ideas.length < 2){ box.style.display = 'none'; return; }
-  const h = document.createElement('b'); h.textContent = 'Title ideas: click one to use it'; box.append(h);
+  const h = document.createElement('b'); h.textContent = L('Title ideas: click one to use it', 'Ideas de título: tocá una para usarla'); box.append(h);
   ideas.forEach(tx => { const b = document.createElement('button'); b.textContent = tx; b.onclick = () => { state.data.title = tx; syncForm(); save(); render(); }; box.append(b); });
   box.style.display = '';
 }
@@ -1760,12 +1781,12 @@ function ruleTitles(text, r){
   return out;
 }
 async function ingestBrief(text){
-  if (!text.trim()) return deny('Paste a brief first.');
+  if (!text.trim()) return deny(L('Paste a brief first.', 'Primero pegá un brief.'));
   if (!backup) backup = {data:{...state.data}, dh:{...state.dh}};
   const r = parseBrief(text);
   let ideas = ruleTitles(text, r), usedAI = false;
   if (AI_READY){
-    const btn = document.getElementById('briefGo'); btn.textContent = 'Organising…';
+    const btn = document.getElementById('briefGo'); btn.textContent = L('Organising…', 'Ordenando…');
     try {
       const a = await aiParse(text); usedAI = true;
       const keep = (v) => (v || '').trim();
@@ -1781,13 +1802,13 @@ async function ingestBrief(text){
       if (!r.dh.h1 && /^\d{2}:\d{2}$/.test(a.startTime)) [r.dh.h1, r.dh.m1] = to24(...a.startTime.split(':'));
       if (!r.dh.h2 && /^\d{2}:\d{2}$/.test(a.endTime)) [r.dh.h2, r.dh.m2] = to24(...a.endTime.split(':'));
       ideas = [r.data.title, ...(a.titleOptions || []), ...ideas];
-    } catch(e){ toast('Chrome’s built-in AI couldn’t read this brief, so it was sorted by pattern instead.'); }
-    btn.textContent = 'Organise into fields';
+    } catch(e){ toast(L('Chrome’s built-in AI couldn’t read this brief, so it was sorted by pattern instead.', 'La IA integrada de Chrome no pudo leer este brief, así que se ordenó por patrones.')); }
+    btn.textContent = L('Organise into fields', 'Ordenar en campos');
   }
   state.data = {title:'', subtitle:'', venue:'', address:'', lineup:'', body:'', contact:'', url:'', smallprint:'', ...r.data};
   state.dh = {...state.dh, from:'', to:'', h1:'', h2:'', m1:'00', m2:'00', ...r.dh};
   if (state.dh.to && state.dh.to !== state.dh.from && (state.dh.fmt === 'long' || state.dh.fmt === 'weekday')) state.dh.fmt = 'short';
-  document.getElementById('exHead').textContent = 'Your brief in this layout';
+  document.getElementById('exHead').textContent = L('Your brief in this layout', 'Tu brief en este diseño');
   BRIEF = {data:{...state.data}, dh:{...state.dh}, ideas:[...new Set([state.data.title, ...ideas].filter(Boolean))], bodyShort:r.bodyShort || ''};
   syncForm(); save(); doRender();
   // pick the layout that shows the most of it
@@ -1799,8 +1820,8 @@ async function ingestBrief(text){
   const past = state.dh.from && new Date(state.dh.from + 'T23:59') < new Date();
   const got = filled.map(f => LABELS[f]).join(', ');
   showTitleIdeas(ideas);
-  document.getElementById('briefNote').textContent = (usedAI ? 'Organised with Chrome’s built-in AI. ' : '') + `Filled: ${got || 'nothing recognised'}. ` +
-    (fits.length ? `Fits ${fits.join(', ')}; showing ${best.name}.` : `No layout fits all of it; showing ${best.name}, the closest. Shorten what it flags.`) + (past ? ' The date in the brief has already passed.' : '') + ' Check the fields below.';
+  document.getElementById('briefNote').textContent = (usedAI ? L('Organised with Chrome’s built-in AI. ', 'Ordenado con la IA integrada de Chrome. ') : '') + L(`Filled: ${got || 'nothing recognised'}. `, `Completado: ${got || 'nada reconocido'}. `) +
+    (fits.length ? L(`Fits ${fits.join(', ')}; showing ${best.name}.`, `Entra en ${fits.join(', ')}; se muestra ${best.name}.`) : L(`No layout fits all of it; showing ${best.name}, the closest. Shorten what it flags.`, `Ningún diseño lo muestra todo; se muestra ${best.name}, el más cercano. Acortá lo que marca.`)) + (past ? L(' The date in the brief has already passed.', ' La fecha del brief ya pasó.') : '') + L(' Check the fields below.', ' Revisá los campos de abajo.');
   document.getElementById('exRestore').style.display = '';
 }
 // Start again: empty every field, the brief and the photo; layout settings stay. Restore my text undoes it.
@@ -1808,25 +1829,25 @@ document.getElementById('startAgain').onclick = () => {
   backup = {data:{...state.data}, dh:{...state.dh}};
   state.data = {title:'', subtitle:'', venue:'', address:'', lineup:'', body:'', contact:'', url:'', smallprint:''};
   state.dh = {...state.dh, from:'', to:'', h1:'', m1:'00', h2:'', m2:'00'};
-  BRIEF = null; document.getElementById('exHead').textContent = 'Examples for this layout';
+  BRIEF = null; document.getElementById('exHead').textContent = L('Examples for this layout', 'Ejemplos para este diseño');
   document.getElementById('briefText').value = ''; grow(document.getElementById('briefText'));
   document.getElementById('briefNote').textContent = '';
   document.getElementById('titleIdeas').style.display = 'none';
   document.getElementById('clearPhoto').click();
   syncForm(); save(); render();
   document.getElementById('exRestore').style.display = '';
-  document.getElementById('exNote').textContent = 'Everything cleared. Restore my text brings your text back.';
-  toast('Cleared. Restore my text, under the example buttons, brings your text back.');
+  document.getElementById('exNote').textContent = L('Everything cleared. Restore my text brings your text back.', 'Todo borrado. Recuperar mi texto trae tu texto de vuelta.');
+  toast(L('Cleared. Restore my text, under the example buttons, brings your text back.', 'Borrado. Recuperar mi texto, debajo de los ejemplos, trae tu texto de vuelta.'));
 };
 // Load sample text: the Cora brunch example
 document.getElementById('loadSample').onclick = () => {
   backup = {data:{...state.data}, dh:{...state.dh}};
-  BRIEF = null; document.getElementById('exHead').textContent = 'Examples for this layout';
+  BRIEF = null; document.getElementById('exHead').textContent = L('Examples for this layout', 'Ejemplos para este diseño');
   state.data = {...SAMPLE}; state.dh = {...state.dh, ...SAMPLE_DH};
   document.getElementById('briefNote').textContent = ''; document.getElementById('titleIdeas').style.display = 'none';
   syncForm(); save(); render();
   document.getElementById('exRestore').style.display = '';
-  document.getElementById('exNote').textContent = 'Sample text loaded. Restore my text brings yours back.';
+  document.getElementById('exNote').textContent = L('Sample text loaded. Restore my text brings yours back.', 'Texto de ejemplo cargado. Recuperar mi texto trae el tuyo de vuelta.');
 };
 document.getElementById('briefGo').onclick = () => ingestBrief(document.getElementById('briefText').value);
 document.getElementById('briefFileBtn').onclick = () => document.getElementById('briefFile').click();
@@ -1844,34 +1865,34 @@ function fitSentences(text, limit){
   return out || cut(text, limit);
 }
 function briefExample(kind, t){
-  const L = t.limits || {}, want = kind === 'min' ? t.min : t.fields, src = BRIEF.data, data = {};
+  const LIM = t.limits || {}, want = kind === 'min' ? t.min : t.fields, src = BRIEF.data, data = {};
   for (const f of FIELDS){
     if (f === 'date' || f === 'time') continue;
     if (!want.includes(f)){ data[f] = ''; continue; }
     if (f === 'lineup'){
       const rows = (src.lineup || '').split('\n').filter(r => r.replace('|', '').trim());
-      data.lineup = rows.slice(0, kind === 'min' ? 1 : (L.lineup || rows.length)).join('\n'); continue;
+      data.lineup = rows.slice(0, kind === 'min' ? 1 : (LIM.lineup || rows.length)).join('\n'); continue;
     }
     const v = (src[f] || '').trim(); if (!v){ data[f] = ''; continue; }
     if (f === 'title' && kind !== 'max'){
-      const lim = L.title ? (kind === 'opt' ? Math.round(L.title*0.8) : L.title) : 0;
-      data.title = [v, ...BRIEF.ideas].find(x => !lim || x.length <= lim) || cut(v, L.title); continue;
+      const lim = LIM.title ? (kind === 'opt' ? Math.round(LIM.title*0.8) : LIM.title) : 0;
+      data.title = [v, ...BRIEF.ideas].find(x => !lim || x.length <= lim) || cut(v, LIM.title); continue;
     }
     if (f === 'smallprint'){
       // a credit line whose @handles are already shown as names is left out of the optimum
       const hs = v.match(/@[\w.]+/g) || [], shown = (data.lineup || '').toLowerCase();
       if (kind === 'opt' && hs.length && hs.every(h => shown.includes(h.toLowerCase()))){ data.smallprint = ''; continue; }
-      data.smallprint = L.smallprint && v.length > L.smallprint ? cut(v, L.smallprint - 1) + '…' : v; continue;
+      data.smallprint = LIM.smallprint && v.length > LIM.smallprint ? cut(v, LIM.smallprint - 1) + '…' : v; continue;
     }
-    if (f === 'body') data.body = kind === 'max' ? fitSentences(v, L.body) : fitSentences(BRIEF.bodyShort && kind === 'min' ? BRIEF.bodyShort : v, L.body ? Math.round(L.body*0.7) : 200);
-    else data[f] = cut(v, L[f]);
+    if (f === 'body') data.body = kind === 'max' ? fitSentences(v, LIM.body) : fitSentences(BRIEF.bodyShort && kind === 'min' ? BRIEF.bodyShort : v, LIM.body ? Math.round(LIM.body*0.7) : 200);
+    else data[f] = cut(v, LIM[f]);
   }
   const d = BRIEF.dh, hasDate = want.includes('date'), hasTime = want.includes('time') && (kind !== 'min' || t.min.includes('time'));
   return {data, dh:{...state.dh, from:hasDate ? d.from : '', to:hasDate && kind === 'max' ? d.to : '',
     h1:hasTime ? d.h1 : '', m1:d.m1 || '00', h2:hasTime && kind !== 'min' ? d.h2 : '', m2:d.m2 || '00'}};
 }
 function applyExample(kind){
-  const t = tplById(state.tpl), L = t.limits || {};
+  const t = tplById(state.tpl), LIM = t.limits || {};
   if (!backup) backup = {data:{...state.data}, dh:{...state.dh}};
   if (BRIEF){
     const ex = briefExample(kind, t);
@@ -1880,8 +1901,8 @@ function applyExample(kind){
     syncForm(); save(); render();
     const missing = (kind === 'min' ? t.min : t.fields).filter(f => f === 'date' ? !BRIEF.dh.from : f === 'time' ? !BRIEF.dh.h1 : !(BRIEF.data[f] || '').trim());
     document.getElementById('exRestore').style.display = '';
-    document.getElementById('exNote').textContent = (kind === 'opt' ? `Your brief, at the length ${t.name} looks best.` : kind === 'max' ? `Your brief, as much as ${t.name} can show.` : `Your brief, the least ${t.name} needs.`)
-      + (missing.length ? ` Your brief has no ${missing.map(f => LABELS[f]).join(', ')}.` : '');
+    document.getElementById('exNote').textContent = (kind === 'opt' ? L(`Your brief, at the length ${t.name} looks best.`, `Tu brief, con el largo que mejor queda en ${t.name}.`) : kind === 'max' ? L(`Your brief, as much as ${t.name} can show.`, `Tu brief, todo lo que ${t.name} puede mostrar.`) : L(`Your brief, the least ${t.name} needs.`, `Tu brief, lo mínimo que necesita ${t.name}.`))
+      + (missing.length ? L(` Your brief has no ${missing.map(f => LABELS[f]).join(', ')}.`, ` Tu brief no tiene ${missing.map(f => LABELS[f]).join(', ')}.`) : '');
     return;
   }
   const want = kind === 'min' ? t.min : t.fields;
@@ -1890,10 +1911,10 @@ function applyExample(kind){
     if (f === 'date' || f === 'time') continue;
     if (!want.includes(f)){ data[f] = ''; continue; }
     if (f === 'lineup'){
-      const rows = kind === 'max' ? BANK.lineup.slice(0, L.lineup || 4) : kind === 'opt' ? BANK.lineup.slice(0, Math.min(2, L.lineup || 2)) : MIN_TEXT.lineup;
+      const rows = kind === 'max' ? BANK.lineup.slice(0, LIM.lineup || 4) : kind === 'opt' ? BANK.lineup.slice(0, Math.min(2, LIM.lineup || 2)) : MIN_TEXT.lineup;
       data.lineup = rows.map(r => r[0] + ' | ' + r[1]).join('\n');
-    } else if (kind === 'opt') data[f] = optFor(f, L[f]) ?? cut(BANK[f], L[f] ? Math.round(L[f]*0.6) : 0);
-    else data[f] = kind === 'max' ? cut(BANK[f], L[f]) : (MIN_TEXT[f] || BANK[f]);
+    } else if (kind === 'opt') data[f] = optFor(f, LIM[f]) ?? cut(BANK[f], LIM[f] ? Math.round(LIM[f]*0.6) : 0);
+    else data[f] = kind === 'max' ? cut(BANK[f], LIM[f]) : (MIN_TEXT[f] || BANK[f]);
   }
   state.data = {...state.data, ...data};
   state.dh = kind === 'opt'
@@ -1919,7 +1940,7 @@ function syncForm(){
 }
 document.getElementById('fixBtn').onclick = deleteProblems;
 document.getElementById('needFix').onclick = deleteProblems;
-document.getElementById('showAnyway').onclick = () => { SHOW_FOR = state.tpl; render(); toast('Showing the layout with its problems. Export stays off until they are fixed.'); };
+document.getElementById('showAnyway').onclick = () => { SHOW_FOR = state.tpl; render(); toast(L('Showing the layout with its problems. Export stays off until they are fixed.', 'Se muestra el diseño con sus problemas. No se puede exportar hasta corregirlos.')); };
 document.getElementById('exOpt').onclick = () => applyExample('opt');
 document.getElementById('exMax').onclick = () => applyExample('max');
 document.getElementById('exMin').onclick = () => applyExample('min');
@@ -2026,6 +2047,7 @@ DH.forEach(k => {
 });
 syncFmtOptions();
 
+document.getElementById('photoBtn').onclick = () => document.getElementById('photo').click();
 document.getElementById('photo').addEventListener('change', e => {
   const f = e.target.files[0]; if (!f) return;
   const img = new Image();
@@ -2040,7 +2062,7 @@ document.getElementById('photo').addEventListener('change', e => {
     const mp = fr ? magicParts(fr.x, fr.y, fr.w, fr.h, fr.split).main : null;
     const magicOk = mp && iw >= mp.w - 1 && ih >= mp.h - 1;
     if (!fills && !magicOk){
-      msg.textContent = `Rejected: ${size} is too small. This layout needs at least ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px, or ${Math.ceil(mp.w)}×${Math.ceil(mp.h)} px for Magic fit.`;
+      msg.textContent = L(`Rejected: ${size} is too small. This layout needs at least ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px, or ${Math.ceil(mp.w)}×${Math.ceil(mp.h)} px for Magic fit.`, `Rechazada: ${size} es muy chica. Este diseño necesita al menos ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px, o ${Math.ceil(mp.w)}×${Math.ceil(mp.h)} px para el ajuste mágico.`);
       msg.classList.add('bad'); e.target.value = ''; return;
     }
     photo = img; isPlaceholder = false; detail = findDetail(img); document.getElementById('nextPh').style.display = 'none';
@@ -2048,7 +2070,7 @@ document.getElementById('photo').addEventListener('change', e => {
     else {
       if (t.photo) state.settings[t.id] = {...(state.settings[t.id] || {}), magic:true};
       msg.classList.add('bad');
-      msg.textContent = `Accepted with Magic fit: ${size} can't fill this layout's ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px box without being enlarged, which would look soft. Magic fit splits the box on the layout's grid: the photo fills the larger section at full sharpness and a zoomed, blurred detail fills the other.` + (t.photo ? ' Magic fit is now on for this layout.' : '');
+      msg.textContent = L(`Accepted with Magic fit: ${size} can't fill this layout's ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px box without being enlarged, which would look soft. Magic fit splits the box on the layout's grid: the photo fills the larger section at full sharpness and a zoomed, blurred detail fills the other.`, `Aceptada con ajuste mágico: ${size} no llena la caja de ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px de este diseño sin agrandarse, y se vería blanda. El ajuste mágico divide la caja sobre la retícula: la foto llena la sección grande con toda su nitidez y un detalle ampliado y desenfocado llena la otra.`) + (t.photo ? L(' Magic fit is now on for this layout.', ' El ajuste mágico quedó activado en este diseño.') : '');
       save();
     }
     render();
@@ -2135,10 +2157,43 @@ document.getElementById('export').onclick = () => {
   doRender();
   stage.toBlob(b => {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(b); a.download = `${slug}-${t.id}.jpg`; a.click();
+    a.href = URL.createObjectURL(b); a.download = `${slug}_${t.id}_@mxwlsn.jpg`; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    document.getElementById('creditText').textContent = L('Please credit @mxwlsn in your poster, or pay him $200,000,000 (USD) if you prefer not to.', 'Por favor, dale crédito a @mxwlsn en tu póster, o pagale US$200.000.000 si preferís no hacerlo.');
+    document.getElementById('credit').classList.add('on');
   }, 'image/jpeg', 0.95);
 };
+
+// static text: every text node and placeholder/title whose English is in STATIC_ES
+let STATIC_NODES = null;
+function applyStatic(){
+  if (!STATIC_NODES){
+    STATIC_NODES = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let n; while ((n = walk.nextNode())){ const k = n.nodeValue.trim(); if (k && STATIC_ES[k]) STATIC_NODES.push({n, k, raw:n.nodeValue}); }
+    document.querySelectorAll('[placeholder],[title]').forEach(el => ['placeholder','title'].forEach(a => { const k = el.getAttribute(a); if (k && STATIC_ES[k]) STATIC_NODES.push({el, a, k}); }));
+  }
+  STATIC_NODES.forEach(x => {
+    const v = LANG === 'es' ? STATIC_ES[x.k] : x.k;
+    if (x.n) x.n.nodeValue = x.raw.replace(x.k, v); else x.el.setAttribute(x.a, v);
+  });
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('#langBox button').forEach(b => b.classList.toggle('on', b.dataset.l === LANG));
+}
+let FONT_OK = null;
+function setLang(l){
+  LANG = l; try { localStorage.setItem('minimalist:lang', l); } catch(e){}
+  applyStatic();
+  if (FONT_OK !== null) document.getElementById('fontState').textContent = FONT_OK ? L('Neue Haas Grotesk loaded', 'Neue Haas Grotesk cargada') : L('Adobe Fonts not loaded: using Helvetica fallback. Check the connection or kit trb0tce.', 'Adobe Fonts no cargó: se usa Helvetica. Revisá la conexión o el kit trb0tce.');
+  document.getElementById('exHead').textContent = BRIEF ? L('Your brief in this layout', 'Tu brief en este diseño') : L('Examples for this layout', 'Ejemplos para este diseño');
+  document.querySelectorAll('textarea').forEach(el => { el.dataset.sized = ''; });
+  drawRows(); showPhotoName(); checkAI();
+  document.getElementById('briefNote').textContent = ''; document.getElementById('exNote').textContent = '';
+  render();
+}
+document.querySelectorAll('#langBox button').forEach(b => b.onclick = () => setLang(b.dataset.l));
+applyStatic();
+document.getElementById('creditOk').onclick = () => document.getElementById('credit').classList.remove('on');
 
 /* ============================================================
    FONTS: wait for Adobe Fonts before drawing
@@ -2150,7 +2205,7 @@ async function loadFonts(){
   [400,500,700].forEach(w => jobs.push(document.fonts.load(`${w} 100px ${TEXT}`)));
   try { await Promise.race([Promise.all(jobs), new Promise(r => setTimeout(r, 6000))]); } catch(e){}
   const ok = document.fonts.check(`500 100px ${DISP}`) && [...document.fonts].some(f => f.family.replace(/"/g,'') === DISP && f.status === 'loaded');
-  el.textContent = ok ? 'Neue Haas Grotesk loaded' : 'Adobe Fonts not loaded: using Helvetica fallback. Check the connection or kit trb0tce.';
+  FONT_OK = ok; el.textContent = ok ? L('Neue Haas Grotesk loaded', 'Neue Haas Grotesk cargada') : L('Adobe Fonts not loaded: using Helvetica fallback. Check the connection or kit trb0tce.', 'Adobe Fonts no cargó: se usa Helvetica. Revisá la conexión o el kit trb0tce.');
   el.classList.toggle('bad', !ok);
   const mc = document.createElement('canvas').getContext('2d'); mc.font = `500 1000px ${DISP}${STACK}`;
   CAP = mc.measureText('H').actualBoundingBoxAscent / 1000 || 0.72;

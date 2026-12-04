@@ -1,4 +1,6 @@
-# Minimalist
+# Máquina de Retícula
+
+Por @mxwlsn. Poster tool, in Spanish and English.
 
 Poster maker for 2160 × 2700 JPGs, set in Neue Haas Grotesk (Adobe Fonts kit `trb0tce`).
 
