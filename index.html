@@ -122,7 +122,11 @@
     <div class="row" style="margin-top:6px"><button id="exRestore" style="display:none">Restore my text</button></div>
     <p class="hint" id="exNote"></p>
     <h2>Event info</h2>
-    <label class="check"><input type="checkbox" id="logoOn"> Use logo SVG instead of “cora”</label>
+    <label><span>Logo</span><select id="logoMode">
+      <option value="svg">Logo</option>
+      <option value="text">“cora”</option>
+      <option value="none">None</option>
+    </select></label>
     <label><span>Title</span><textarea id="f_title" rows="2"></textarea></label>
     <label><span>Subtitle</span><textarea id="f_subtitle" rows="1" class="one"></textarea></label>
     <div class="dt">
@@ -262,9 +266,11 @@ function logoFor(color){
 fetch('logo.svg').then(r => r.ok ? r.text() : null).then(t => {
   if (t && t.includes('<svg')) { logoSrc = t.replace(/<\?xml[^>]*>/,''); for (const k in logoImgs) delete logoImgs[k]; render(); }
 }).catch(()=>{});
-// Logo slot: the word "cora" by default, the SVG when the tickbox is on.
-let USE_SVG = false;
+// Logo slot: the SVG logo, the word "cora", or nothing
+let USE_SVG = false, NO_LOGO = false;
+const logoMode = v => v === true ? 'svg' : v === false || v == null ? 'text' : v;   // older saves stored a tickbox
 function drawLogo(ctx, c, x, y, h, align='left'){
+  if (NO_LOGO) return 0;
   if (!USE_SVG) return keepF(ctx, () => {
     const fs = ctx.fillStyle; ctx.fillStyle = c.fg; setF(ctx, DISP, 600, h*1.15);
     const w = dt(ctx, 'cora', x, y + h, align); ctx.fillStyle = fs; return w;
@@ -1054,7 +1060,7 @@ T.push({
     setF(ctx, TEXT, 500, 26);
     const fy = H - M;                    // last footer baseline
     let fx = M;
-    if (s.logo){ fx += drawLogo(ctx, c, M, fy - 60, 60) + 50; }
+    { const lw = drawLogo(ctx, c, M, fy - 60, 60); if (lw) fx += lw + 50; }
     const fl = [d.venue, d.smallprint].filter(Boolean).flatMap(t => wrap(ctx, t, ph.x - fx - 50));
     fl.forEach((l, i) => dt(ctx, l, fx, fy - (fl.length - 1 - i)*34));
     const fy1 = fl.length > 1 ? fy - 34 : fy;
@@ -1181,7 +1187,7 @@ function paint(ctx, t, d, s, scheme, logo){
   ctx.save();
   ctx.fillStyle = c.bg; ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  USE_SVG = !!logo;
+  USE_SVG = logoMode(logo) === 'svg'; NO_LOGO = logoMode(logo) === 'none';
   if (t.bgPhoto && s.bg && photo) drawBackground(ctx, t, d, s, c);
   BASE_INV = ctx.getTransform().inverse(); REC = [];
   try { t.draw(ctx, d, {...s, logo:true}, c); } finally { NOCHECK = false; }
@@ -1471,7 +1477,7 @@ function renderUI(t, s, scheme, d){
   const photoWhy = t.bgPhoto && !s.bg ? `${t.name} has no photo unless you tick “Photo as full-bleed background”.` : t.photoOptional ? `${t.name} shows the whole photo, uncropped, so it can't be moved or zoomed.` : `${t.name} has no photo.`;
   ['s_zoom','s_px','s_py','s_film','s_contrast'].forEach(id => { const el = document.getElementById(id); el.closest('label').dataset.why = photoWhy; });
   document.getElementById('s_film').disabled = document.getElementById('s_contrast').disabled = !usesPhoto && !t.photoOptional;
-  document.getElementById('logoOn').checked = state.logo;
+  document.getElementById('logoMode').value = logoMode(state.logo);
 }
 
 /* ============================================================
@@ -1933,7 +1939,7 @@ document.getElementById('d_zoom').addEventListener('input', e => setS('dzoom', +
 function setS(k, v){ const id = state.tpl; state.settings[id] = {...(state.settings[id] || {}), [k]: v}; save(); render(); }
 document.getElementById('reset').onclick = () => { delete state.settings[state.tpl]; delete state.scheme[state.tpl]; save(); render(); };
 document.querySelectorAll('#schemes button').forEach(b => b.onclick = () => { state.scheme[state.tpl] = b.dataset.s; save(); render(); });
-document.getElementById('logoOn').onchange = e => { state.logo = e.target.checked; save(); render(); };
+document.getElementById('logoMode').onchange = e => { state.logo = e.target.value; save(); render(); };
 
 function step(dir){
   const d = parsed();
