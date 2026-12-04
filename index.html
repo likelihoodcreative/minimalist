@@ -897,38 +897,51 @@ T.push({
     const M = s.margin, wt = WEIGHTS[s.weight], X = cols(M, 4);
     ctx.fillStyle = c.fg;
     // listings
+    // listings in rows: every entry in a row shares one rule, set under the longest entry
     const per = Math.max(1, Math.ceil(d.lineup.length/4));
     const cw = X[1] - X[0] - 30;
-    d.lineup.forEach((r, i) => {
-      const col = Math.floor(i/per), k = i % per;
-      if (!colY[col] || k === 0) colY[col] = M + 34*CAP;
-      let y = colY[col];
-      setF(ctx, TEXT, 700, 34); wrap(ctx, r.name, cw).forEach(l => { dt(ctx, l, X[col] + 4, y); y += 41; });
-      if (r.detail){ setF(ctx, TEXT, 500, 34); wrap(ctx, r.detail, cw).forEach(l => { dt(ctx, l, X[col] + 4, y); y += 41; }); }
-      ctx.fillRect(X[col] + 4, y - 26, cw, 2);
-      colY[col] = y + 14;
+    const cells = d.lineup.map((r, i) => {
+      setF(ctx, TEXT, 700, 34); const nl = wrap(ctx, r.name, cw);
+      setF(ctx, TEXT, 500, 34); const dl = r.detail ? wrap(ctx, r.detail, cw) : [];
+      return {col:Math.floor(i/per), k:i % per, nl, dl, n:nl.length + dl.length};
     });
+    let rowY = M + 34*CAP;
+    for (let k = 0; k < per; k++){
+      const row = cells.filter(c0 => c0.k === k); if (!row.length) continue;
+      const lines = Math.max(...row.map(c0 => c0.n));
+      row.forEach(c0 => {
+        let y = rowY;
+        setF(ctx, TEXT, 700, 34); c0.nl.forEach(l => { dt(ctx, l, X[c0.col] + 4, y); y += 41; });
+        setF(ctx, TEXT, 500, 34); c0.dl.forEach(l => { dt(ctx, l, X[c0.col] + 4, y); y += 41; });
+        ctx.fillRect(X[c0.col] + 4, rowY + lines*41 - 26, cw, 2);
+      });
+      rowY += lines*41 + 14;
+    }
     // bottom stack, built bottom-up
     const sc = s.scale/100;
     const stack = [];
-    if (d.smallprint || d.time) stack.push({t:[d.smallprint, d.time].filter(Boolean).join(' · '), x:X[1], size:80, w:500, fit:W - M - X[1]});
-    if (d.subtitle) stack.push({t:d.subtitle, x:X[2], size:80, w:500, fit:W - M - X[2]});
+    // small lines keep their size and wrap in their column rather than shrinking to one line
+    if (d.smallprint || d.time) stack.push({t:[d.smallprint, d.time].filter(Boolean).join(' · '), x:X[1], size:72, w:500, wrapW:W - M - X[1]});
+    if (d.subtitle) stack.push({t:d.subtitle, x:X[2], size:80, w:500, wrapW:W - M - X[2]});
     if (d.venue) stack.push({t:d.venue, x:X[1], size:200*sc, w:wt, fit:W - M - X[1]});
     if (d.title) stack.push({t:d.title, x:M, size:380*sc, w:wt, fit:W - 2*M});
     if (d.date) stack.push({t:d.date.replace(/\n/g,' '), x:X[1], size:640*sc, w:wt, fit:W - M - X[1]});
-    stack.forEach(o => { if (o.fit){ o.size = fitSize(ctx, DISP, o.w, [o.t], () => o.fit, o.size); } });
+    stack.forEach(o => {
+      if (o.fit){ o.size = fitSize(ctx, DISP, o.w, [o.t], () => o.fit, o.size); o.lines = [o.t]; }
+      else { setF(ctx, DISP, o.w, o.size); o.lines = wrap(ctx, o.t, o.wrapW); }
+    });
     let y = H - M + s.offset;
     for (let i = stack.length - 1; i >= 0; i--){
-      const o = stack[i];
-      setF(ctx, DISP, o.w, o.size); dt(ctx, o.t, o.x, y);
+      const o = stack[i], lead = o.size*1.05;
+      setF(ctx, DISP, o.w, o.size);
+      o.lines.forEach((l, j) => dt(ctx, l, o.x, y - (o.lines.length - 1 - j)*lead));
       if (o.t === (d.venue || '') && d.venue) drawLogo(ctx, c, M, y - o.size*CAP, o.size*CAP*0.9);
       const nxt = stack[i-1];
-      if (nxt) y -= o.size*CAP + Math.max(40, nxt.size*0.24);
+      if (nxt) y -= (o.lines.length - 1)*lead + o.size*CAP + Math.max(40, nxt.size*0.24);
     }
     if (!d.venue) drawLogo(ctx, c, W - M, H*0.45, 90, 'right');
   }
 });
-const colY = [];
 
 /* 7 — Product */
 T.push({
