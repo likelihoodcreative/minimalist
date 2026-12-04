@@ -2161,7 +2161,7 @@ document.getElementById('export').onclick = () => {
   doRender();
   // the poster is made now, but only downloads once the credit is copied
   stage.toBlob(b => { PENDING = {blob:b, name:`${slug}_${t.id}_@mxwlsn.jpg`}; }, 'image/jpeg', 0.95);
-  document.getElementById('creditText').textContent = L('Please credit @mxwlsn in your poster, or pay him $200,000,000 (USD) if you prefer not to.', 'Por favor, dale crédito a @mxwlsn en tu póster, o pagale US$200.000.000 si preferís no hacerlo.')
+  document.getElementById('creditText').textContent = L('Please credit @mxwlsn in your poster, or pay him $20,000,000 (USD) if you prefer not to.', 'Por favor, dale crédito a @mxwlsn en tu póster, o pagale US$20.000.000 si preferís no hacerlo.')
     + '\n\n' + creditLine();
   document.getElementById('creditOk').textContent = L('OK, copy credit', 'OK, copiar crédito');
   document.getElementById('creditCancel').textContent = L('Cancel', 'Cancelar');
