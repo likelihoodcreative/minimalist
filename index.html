@@ -1561,12 +1561,21 @@ const AI_OPTS = {expectedInputs:[{type:'text', languages:['es', 'en']}], expecte
 let AI_READY = false;
 async function checkAI(){
   const banner = document.getElementById('aiBanner'), txt = document.getElementById('aiBannerText');
-  let ready = false;
-  try { if ('LanguageModel' in self) ready = (await LanguageModel.availability(AI_OPTS)) === 'available'; } catch(e){}
-  AI_READY = ready;
+  // ask Chrome, without ever starting a download: available, downloadable, downloading or unavailable
+  let st = 'none';
+  try { if ('LanguageModel' in self) st = await LanguageModel.availability(AI_OPTS); } catch(e){ st = 'unavailable'; }
+  AI_READY = st === 'available';
   let dismissed = false; try { dismissed = localStorage.getItem('minimalist:aiDismissed') === '1'; } catch(e){}
-  if (ready){ banner.classList.add('ok'); txt.textContent = 'Chrome’s built-in AI (Gemini Nano) is on this device: briefs are organised with it, and nothing leaves your computer.'; banner.style.display = dismissed ? 'none' : ''; }
-  else banner.style.display = dismissed ? 'none' : '';
+  const msg = {
+    available:'Gemini Nano, Chrome’s built-in AI, is installed: briefs are organised with it, and nothing leaves your computer.',
+    downloadable:'This Chrome supports Gemini Nano, Chrome’s built-in AI, but it isn’t installed. Once it is, I can help organise your information here.',
+    downloading:'Chrome is downloading Gemini Nano, its built-in AI. When it finishes, reload and I can help organise your information here.',
+    unavailable:'This device can’t run Gemini Nano, Chrome’s built-in AI, so briefs are organised by pattern.',
+    none:'I can help organise your information here if you’re running the latest Chrome with Gemini Nano, Chrome’s built-in AI, installed.'
+  }[st] || 'I can help organise your information here if you’re running the latest Chrome with Gemini Nano, Chrome’s built-in AI, installed.';
+  txt.textContent = msg;
+  banner.classList.toggle('ok', AI_READY);
+  banner.style.display = dismissed ? 'none' : '';
 }
 document.getElementById('aiDismiss').onclick = () => { document.getElementById('aiBanner').style.display = 'none'; try { localStorage.setItem('minimalist:aiDismissed', '1'); } catch(e){} };
 checkAI();
