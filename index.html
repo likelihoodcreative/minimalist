@@ -92,6 +92,11 @@
     <h1>Minimalist</h1>
     <div class="fontstate" id="fontState">Loading fonts…</div>
 
+    <h2>Brief</h2>
+    <textarea id="briefText" rows="4" placeholder="Paste a brief or caption: title, date, time, place, description…"></textarea>
+    <div class="row" style="margin-top:6px"><button id="briefGo" class="primary">Organise into fields</button><button id="briefFileBtn">Upload .txt</button></div>
+    <input type="file" id="briefFile" accept=".txt,.md,text/plain" style="display:none">
+    <p class="hint" id="briefNote"></p>
     <h2>Examples for this layout</h2>
     <div class="row"><button id="exOpt" class="primary">Show me the optimum</button></div>
     <div class="row" style="margin-top:6px"><button id="exMax">Show me the maximum</button><button id="exMin">Show me the minimum</button></div>
@@ -1444,6 +1449,119 @@ function optFor(f, limit){ const opts = OPT_TEXT[f]; if (!opts) return null; ret
 const MIN_TEXT = {title:'Brunch en Cora', lineup:[['Martín Boffa','']]};
 function cut(text, n){ if (!n || text.length <= n) return text; const t = text.slice(0, n + 1); const i = t.lastIndexOf(' '); return (i > 0 ? t.slice(0, i) : text.slice(0, n)).replace(/[\s,/.;:–-]+$/, ''); }
 let backup = null;
+
+/* ---------- brief ingestor: reads a pasted brief and fills the fields ---------- */
+const MONTHS = {ene:0,enero:0,jan:0,january:0,feb:1,febrero:1,february:1,mar:2,marzo:2,march:2,abr:3,abril:3,apr:3,april:3,may:4,mayo:4,jun:5,junio:5,june:5,
+  jul:6,julio:6,july:6,ago:7,agosto:7,aug:7,august:7,sep:8,sept:8,septiembre:8,setiembre:8,september:8,oct:9,octubre:9,october:9,nov:10,noviembre:10,november:10,dic:11,diciembre:11,dec:11,december:11};
+const MONTH_RE = Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|');
+const WD = {domingo:0,lunes:1,martes:2,'miércoles':3,miercoles:3,jueves:4,viernes:5,'sábado':6,sabado:6,sunday:0,monday:1,tuesday:2,wednesday:3,thursday:4,friday:5,saturday:6};
+// a weekday in the brief picks the year: the nearest year in which that date falls on that day
+function dateFor(d, m, y, wd){
+  if (y || wd == null) return nextDate(d, m, y);
+  const now = new Date(); now.setHours(0,0,0,0);
+  let best = null;
+  for (let yr = now.getFullYear() - 1; yr <= now.getFullYear() + 6; yr++){
+    const dt_ = new Date(yr, m, d); if (dt_.getDay() !== wd) continue;
+    if (!best || Math.abs(dt_ - now) < Math.abs(best - now)) best = dt_;
+  }
+  return best ? best.getFullYear() + '-' + pad2(m + 1) + '-' + pad2(d) : nextDate(d, m);
+}
+function nextDate(d, m, y){
+  const now = new Date(); now.setHours(0,0,0,0);
+  let yr = y || now.getFullYear();
+  if (!y && new Date(yr, m, d) < now) yr++;            // no year given: the next time that date comes round
+  return yr + '-' + pad2(m + 1) + '-' + pad2(d);
+}
+function to24(h, mi, ap){ h = +h; mi = mi ? +mi : 0; if (ap){ ap = ap.toLowerCase(); if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0; } return [pad2(h), pad2(Math.round(mi/5)*5 % 60)]; }
+function parseBrief(text){
+  const out = {data:{}, dh:{}, notes:[]};
+  let lines = text.replace(/\r/g, '').split('\n').map(l => l.trim());
+  const used = new Set();
+  // date: "11 Abril", "11 de abril de 2027", "18 al 24 de junio", "11/04"
+  const dRe = new RegExp(`\\b(?:(lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo|monday|tuesday|wednesday|thursday|friday|saturday|sunday),?\\s+)?(\\d{1,2})(?:\\s*(?:-|–|al|a|to)\\s*(\\d{1,2}))?\\s*(?:de\\s+)?(${MONTH_RE})\\.?(?:\\s*(?:de\\s+)?(\\d{4}))?\\b`, 'i');
+  const nRe = /\b(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2,4}))?\b/;
+  // time: "11 am - 4 pm", "19 a 23 hs", "19:00", "12 hs"
+  const tRe = /\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|hs|h)?\s*(?:-|–|a|to|al)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|hs|h)\b/i;
+  const t1Re = /\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|hs|h)\b|\b(\d{1,2}):(\d{2})\b/i;
+  lines.forEach((l, i) => {
+    let hit = false;
+    if (!out.dh.from){
+      const m = l.match(dRe);
+      if (m){ const mo = MONTHS[m[4].toLowerCase()], wd = m[1] ? WD[m[1].toLowerCase()] : null; out.dh.from = dateFor(+m[2], mo, m[5] && +m[5], wd); if (m[3]) out.dh.to = nextDate(+m[3], mo, m[5] && +m[5] || +out.dh.from.slice(0,4)); if (m[1]) out.dh.fmt = 'weekday'; hit = true; l = l.replace(m[0], ' '); }
+      else { const n = l.match(nRe); if (n && +n[2] <= 12 && !/\d{3,}/.test(l.replace(n[0], ''))){ out.dh.from = nextDate(+n[1], +n[2] - 1, n[3] && (n[3].length === 2 ? 2000 + +n[3] : +n[3])); hit = true; l = l.replace(n[0], ' '); } }
+    }
+    if (!out.dh.h1){
+      const c = l.match(/\b(\d{1,2})[:.](\d{2})\s*(?:-|–|a|to|al)\s*(\d{1,2})[:.](\d{2})\b/i);   // 19:00 a 23:00
+      if (c){ [out.dh.h1, out.dh.m1] = to24(c[1], c[2]); [out.dh.h2, out.dh.m2] = to24(c[3], c[4]); hit = true; l = l.replace(c[0], ' '); }
+      const m = c ? null : l.match(tRe);
+      if (m){
+        let a1 = m[3], a2 = m[6];
+        if (!a1 && /am|pm/i.test(a2 || '')){ a1 = a2; if (to24(m[1], m[2], a1)[0] > to24(m[4], m[5], a2)[0]) a1 = 'am'; }
+        [out.dh.h1, out.dh.m1] = to24(m[1], m[2], a1); [out.dh.h2, out.dh.m2] = to24(m[4], m[5], a2); hit = true; l = l.replace(m[0], ' ');
+      } else if (!c){ const m1 = l.match(t1Re); if (m1 && (m1[3] || m1[5])){ [out.dh.h1, out.dh.m1] = m1[3] ? to24(m1[1], m1[2], m1[3]) : to24(m1[4], m1[5]); out.dh.h2 = ''; hit = true; l = l.replace(m1[0], ' '); } }
+    }
+    if (hit && !l.replace(/[\s•·|,\-–—]/g, '')) used.add(i);   // the whole line was date / time
+    else if (hit) lines[i] = l.replace(/^[\s•·|,\-–—]+|[\s•·|,\-–—]+$/g, '');
+  });
+  lines.forEach((l, i) => { if (/^(?:[\w.+-]+@[\w-]+\.[\w.]+|(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+\.[a-z.]{2,}\S*|\+?[\d\s()-]{8,})$/i.test(l)) used.add(i); });
+  const free = lines.map((l, i) => ({l, i})).filter(x => x.l && !used.has(x.i));
+  // contact and URL
+  const email = text.match(/[\w.+-]+@[\w-]+\.[\w.]+/); if (email) out.data.contact = email[0];
+  const urlLine = lines.find(l => /^(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}(?:\/\S*)?$/i.test(l) && !l.includes('@'));
+  if (urlLine) out.data.url = urlLine;
+  const phone = text.match(/(?:^|\n)\s*(\+?\d[\d\s()-]{7,}\d)\s*(?:\n|$)/); if (phone && !email) out.data.contact = phone[1].trim();
+  const url = text.match(/\b(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+\.(?:com|ar|uk|co|org|net|io|art|cafe|bar|es|studio)(?:\.[a-z]{2})?(?:\/\S*)?/i); if (!out.data.url && url && (!email || !email[0].includes(url[0]))) out.data.url = url[0];
+  // address: a postcode, or a street number, with commas
+  const ukPost = /\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/;
+  const addr = free.find(x => ukPost.test(x.l) || (/\d/.test(x.l) && x.l.split(',').length >= 2 && x.l.length < 120) || /^(calle|av\.?|avenida|florida|edificio)\b/i.test(x.l));
+  if (addr){
+    const parts = addr.l.split(',').map(p => p.trim()).filter(Boolean);
+    if (parts.length > 1 && !/\d/.test(parts[0])){ out.data.venue = parts[0]; out.data.address = parts.slice(1).join(', '); }
+    else out.data.address = parts.join(', ');
+    used.add(addr.i);
+  }
+  const rest = free.filter(x => !used.has(x.i));
+  // credits ("Gracias a…", "Thanks to…", lines of @handles) become small print
+  const credit = rest.find(x => /^(gracias|thanks|thank you|con el apoyo|presentado por|presented by|curated by|curado por)\b/i.test(x.l) || (x.l.match(/@\w+/g) || []).length >= 2);
+  if (credit){ out.data.smallprint = credit.l; used.add(credit.i); }
+  // bullet lines become names / lineup
+  const bullets = rest.filter(x => !used.has(x.i) && /^[-–•*]\s+/.test(x.l));
+  if (bullets.length){ out.data.lineup = bullets.map(x => { const t = x.l.replace(/^[-–•*]\s+/, ''); const [n, ...d] = t.split(/\s+[|—–-]\s+|:\s+/); return n + ' | ' + d.join(' '); }).join('\n'); bullets.forEach(x => used.add(x.i)); }
+  // title: the first remaining line; a short second line becomes the subtitle
+  const left = rest.filter(x => !used.has(x.i));
+  if (left[0]){ out.data.title = left[0].l; used.add(left[0].i); }
+  if (left[1] && left[1].l.length <= 60 && !/[.!?]$/.test(left[1].l) && left[1].i === (left[0] && left[0].i + 1)){ out.data.subtitle = left[1].l; used.add(left[1].i); }
+  // everything else is the body
+  const body = left.filter(x => !used.has(x.i)).map(x => x.l).join(' ');
+  if (body) out.data.body = body;
+  return out;
+}
+function ingestBrief(text){
+  if (!text.trim()) return deny('Paste a brief first.');
+  if (!backup) backup = {data:{...state.data}, dh:{...state.dh}};
+  const r = parseBrief(text);
+  state.data = {title:'', subtitle:'', venue:'', address:'', lineup:'', body:'', contact:'', url:'', smallprint:'', ...r.data};
+  state.dh = {...state.dh, from:'', to:'', h1:'', h2:'', m1:'00', m2:'00', ...r.dh};
+  if (state.dh.to && state.dh.to !== state.dh.from && (state.dh.fmt === 'long' || state.dh.fmt === 'weekday')) state.dh.fmt = 'short';
+  syncForm(); save(); doRender();
+  // pick the layout that shows the most of it
+  const d = parsed(), filled = FIELDS.filter(f => f === 'lineup' ? d.lineup.length : d[f]);
+  const score = t => { const c = check(t, d); return (c.ok ? 1000 : 0) - c.drops.length*10 - c.over.length*10 + filled.filter(f => t.fields.includes(f)).length; };
+  const best = [...T].sort((a, b) => score(b) - score(a))[0];
+  state.tpl = best.id; save(); render();
+  const fits = T.filter(t => check(t, d).ok).map(t => t.name);
+  const past = state.dh.from && new Date(state.dh.from + 'T23:59') < new Date();
+  const got = filled.map(f => LABELS[f]).join(', ');
+  document.getElementById('briefNote').textContent = `Filled: ${got || 'nothing recognised'}. ` +
+    (fits.length ? `Fits ${fits.join(', ')}; showing ${best.name}.` : `No layout fits all of it; showing ${best.name}, the closest. Shorten what it flags.`) + (past ? ' The date in the brief has already passed.' : '') + ' Check the fields below.';
+  document.getElementById('exRestore').style.display = '';
+}
+document.getElementById('briefGo').onclick = () => ingestBrief(document.getElementById('briefText').value);
+document.getElementById('briefFileBtn').onclick = () => document.getElementById('briefFile').click();
+document.getElementById('briefFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const txt = await f.text(); document.getElementById('briefText').value = txt; grow(document.getElementById('briefText')); ingestBrief(txt); e.target.value = '';
+});
 function applyExample(kind){
   const t = tplById(state.tpl), L = t.limits || {};
   if (!backup) backup = {data:{...state.data}, dh:{...state.dh}};
