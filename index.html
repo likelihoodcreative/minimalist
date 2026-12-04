@@ -123,8 +123,8 @@
     <p class="hint" id="exNote"></p>
     <h2>Event info</h2>
     <label><span>Logo</span><select id="logoMode">
-      <option value="svg">Logo</option>
       <option value="text">“cora”</option>
+      <option value="svg">Logo</option>
       <option value="none">None</option>
     </select></label>
     <label><span>Title</span><textarea id="f_title" rows="2"></textarea></label>
@@ -1122,7 +1122,7 @@ const SAMPLE = {
 };
 const SAMPLE_DH = {from:'2026-11-23', to:'', fmt:'weekday', year:false, h1:'12', m1:'00', h2:'', m2:'00', tfmt:'hs'};
 const DEFAULTS_VERSION = 3;
-let state = { data:{...SAMPLE}, dh:{...SAMPLE_DH}, tpl:'workshop', settings:{}, scheme:{}, logo:false, dv:DEFAULTS_VERSION };
+let state = { data:{...SAMPLE}, dh:{...SAMPLE_DH}, tpl:'workshop', settings:{}, scheme:{}, logo:'text', dv:DEFAULTS_VERSION };
 let savedDv = DEFAULTS_VERSION;
 try { const saved = JSON.parse(localStorage.getItem(KEY)); if (saved && saved.data){ savedDv = saved.dv; state = {...state, ...saved}; } } catch(e){}
 // new default text replaces older saved sample text once; layout settings are kept
