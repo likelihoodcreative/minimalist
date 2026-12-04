@@ -47,6 +47,12 @@
   #photoName{font-size:11px;color:var(--mute);margin-top:6px;line-height:1.4}
   #photoName.bad{color:#b00}
   #magic.on{background:var(--fg);color:#fff}
+  .natag{font-weight:500;font-size:10px;letter-spacing:0;text-transform:none;color:var(--mute);margin-left:auto}
+  .natag.over{color:#b00;font-weight:700}
+  .na{opacity:.35}
+  .na input,.na textarea,.na select{background:transparent}
+  label:has(input:disabled),label:has(select:disabled){opacity:.35}
+  #photoHead{display:flex;gap:8px;align-items:baseline}
   .sec{font-size:11px;font-weight:700;margin:14px 0 8px;padding-top:10px;border-top:1px solid var(--line)}
   .fontstate{font-size:11px;color:var(--mute);margin-top:6px}
   .fontstate.bad{color:#b00}
@@ -73,7 +79,8 @@
     <div class="fontstate" id="fontState">Loading fonts…</div>
 
     <h2>Examples for this layout</h2>
-    <div class="row"><button id="exMax">Show me the maximum</button><button id="exMin">Show me the minimum</button></div>
+    <div class="row"><button id="exOpt" class="primary">Show me the optimum</button></div>
+    <div class="row" style="margin-top:6px"><button id="exMax">Show me the maximum</button><button id="exMin">Show me the minimum</button></div>
     <div class="row" style="margin-top:6px"><button id="exRestore" style="display:none">Restore my text</button></div>
     <p class="hint" id="exNote"></p>
     <h2>Event info</h2>
@@ -84,14 +91,14 @@
       <label><span>Fecha</span><input type="date" id="dh_from"></label>
       <label><span>Hasta <em>optional</em></span><input type="date" id="dh_to"></label>
     </div>
-    <div class="dt">
+    <div class="dt" style="grid-template-columns:3fr 1fr">
       <label><span>Formato</span><select id="dh_fmt">
-        <option value="long" title="25 de agosto">A</option>
-        <option value="weekday" title="lunes 25 de agosto">B</option>
-        <option value="short" title="25 ago">C</option>
-        <option value="num" title="25.08">D</option>
+        <option value="long">A</option>
+        <option value="weekday">B</option>
+        <option value="short">C</option>
+        <option value="num">D</option>
       </select></label>
-      <label class="check" style="margin-top:20px"><input type="checkbox" id="dh_year"> Año</label>
+      <label class="check" style="margin-top:22px"><input type="checkbox" id="dh_year"> Año</label>
     </div>
     <div class="dt">
       <label><span>Hora</span><span class="hm"><select id="dh_h1"></select><b>:</b><select id="dh_m1"></select></span></label>
@@ -116,7 +123,7 @@
     <label><span>Small print</span><input type="text" id="f_smallprint"></label>
     <p class="hint">Line breaks you type in Title, Date and Address are kept.</p>
 
-    <h2>Photo</h2>
+    <h2 id="photoHead">Photo <b class="natag" id="photoTag"></b></h2>
     <input type="file" id="photo" accept="image/*">
     <div class="row" style="margin-top:8px"><button id="magic">Magic fit</button><button id="clearPhoto">Remove photo</button></div>
     <p class="sec" id="sharpLbl" style="display:none">Photo section</p>
@@ -161,7 +168,7 @@
 
     <h2>Colour</h2>
     <div class="row" id="schemes">
-      <button data-s="light">Black / off-white</button>
+      <button data-s="light">Black / cream</button>
       <button data-s="dark">White / black</button>
       <button data-s="grey">Black / grey</button>
     </div>
@@ -190,7 +197,7 @@ const MARGIN = 100;                     // one margin, all layouts, all four sid
 const WEIGHTS = [100,200,300,400,500,600,700,900];
 const WEIGHT_NAMES = {100:'15 Ultra Thin',200:'25 Thin',300:'35 Extra Light',400:'45 Light',500:'55 Roman',600:'65 Medium',700:'75 Bold',900:'95 Black'};
 const SCHEMES = {
-  light:{bg:'#f2f1ee', fg:'#111111'},
+  light:{bg:'#f3ede1', fg:'#111111'},
   dark: {bg:'#0f0f0f', fg:'#f2f1ee'},
   grey: {bg:'#dadada', fg:'#1d1d1d'}
 };
@@ -436,7 +443,7 @@ function blurred(ctx, src, sx, sy, sw, sh, x, y, w, h, radius){
 }
 // Magic fit: the frame splits on a grid line. Left: a zoomed detail (blur optional when sharp enough). Right: the photo.
 function magicParts(x, y, w, h, split){
-  const sx = Math.max(x + w*0.15, Math.min(x + w*0.85, split ?? x + w*0.36));
+  const sx = Math.round(Math.max(x + w*0.15, Math.min(x + w*0.85, split ?? x + w*0.36)));
   return {side:{x, y, w:sx - x, h}, main:{x:sx, y, w:x + w - sx, h}};
 }
 // zoom in the detail section, as a scale from photo pixels to poster pixels
@@ -461,23 +468,23 @@ function drawPhoto(ctx, s, c, x, y, w, h, split){
   if (s.magic){
     const {side, main} = magicParts(x, y, w, h, split);
     ctx.filter = 'none';
-    // sharp section: same crop, drag and zoom as a normal photo
     const b0 = Math.max(main.w/iw, main.h/ih);
     const mb = b0 <= 1 ? Math.min(b0*(s.zoom/100), 1) : b0;
     const mw_ = iw*mb, mh_ = ih*mb;
-    ctx.save(); ctx.beginPath(); ctx.rect(main.x, main.y, main.w, main.h); ctx.clip(); photoFilter(ctx, s);
-    ctx.drawImage(src, main.x + (main.w - mw_)*(s.px/100), main.y + (main.h - mh_)*(s.py/100), mw_, mh_);
-    ctx.restore();
-    // detail section: its own film, contrast, zoom, position and blur
+    // detail section first, running a few pixels under the photo so no seam shows
     const sd = {...s, film:s.dfilm || filmOf(s), contrast:s.dcontrast || 0};
-    const ds = detailScale(s, side, mb), sw = side.w/ds, sh = side.h/ds;
+    const ds = detailScale(s, side, mb), sw = (side.w + 4)/ds, sh = side.h/ds;
     const cx = s.dcx ?? detail.x, cy = s.dcy ?? detail.y;
     const sx0 = Math.min(Math.max(0, cx*iw - sw/2), iw - sw), sy0 = Math.min(Math.max(0, cy*ih - sh/2), ih - sh);
     const blur = ds > 1 ? Math.max(20, s.blur ?? 40) : (s.blur ?? 40);    // enlarged past its pixels: blur stays on
-    ctx.save(); ctx.beginPath(); ctx.rect(side.x, side.y, side.w, side.h); ctx.clip(); photoFilter(ctx, sd);
+    ctx.save(); ctx.beginPath(); ctx.rect(side.x, side.y, side.w + 4, side.h); ctx.clip(); photoFilter(ctx, sd);
     const dsrc = photoSrc(sd);
-    if (blur > 0) blurred(ctx, dsrc, sx0, sy0, sw, sh, side.x, side.y, side.w, side.h, blur);
-    else ctx.drawImage(dsrc, sx0, sy0, sw, sh, side.x, side.y, side.w, side.h);
+    if (blur > 0) blurred(ctx, dsrc, sx0, sy0, sw, sh, side.x, side.y, side.w + 4, side.h, blur);
+    else ctx.drawImage(dsrc, sx0, sy0, sw, sh, side.x, side.y, side.w + 4, side.h);
+    ctx.restore();
+    // sharp section on top: same crop, drag and zoom as a normal photo
+    ctx.save(); ctx.beginPath(); ctx.rect(main.x, main.y, main.w, main.h); ctx.clip(); photoFilter(ctx, s);
+    ctx.drawImage(src, main.x + (main.w - mw_)*(s.px/100), main.y + (main.h - mh_)*(s.py/100), mw_, mh_);
     ctx.restore();
     if (ctx.canvas === stage){ STAGE_PHOTO = {...main, dw:mw_, dh:mh_}; STAGE_SIDE = {...side, ds}; }
     ctx.restore(); return;
@@ -1137,7 +1144,45 @@ function renderThumbs(d){
     el.querySelector('small').innerHTML = `<b>${t.name}</b>${why}`;
   });
 }
+// show, for the chosen layout, which fields it uses, which it ignores, and how much room is left
+let FIELD_BOXES = null;
+function fieldBoxes(){
+  if (FIELD_BOXES) return FIELD_BOXES;
+  const box = (el) => el.closest('label');
+  const dtOf = id => document.getElementById(id).closest('.dt');
+  FIELD_BOXES = {};
+  ['title','subtitle','venue','address','body','contact','url','smallprint'].forEach(f => FIELD_BOXES[f] = [box(document.getElementById('f_' + f))]);
+  FIELD_BOXES.lineup = [document.querySelector('.lineup')];
+  FIELD_BOXES.date = [dtOf('dh_from'), dtOf('dh_fmt')];
+  FIELD_BOXES.time = [dtOf('dh_h1'), box(document.getElementById('dh_tfmt'))];
+  // one status tag per field, in its first label
+  for (const f in FIELD_BOXES){
+    const head = FIELD_BOXES[f][0].querySelector('span, .lbl');
+    const tag = document.createElement('b'); tag.className = 'natag'; tag.dataset.f = f;
+    head.style.display = 'flex'; head.style.gap = '8px'; head.append(tag);
+  }
+  return FIELD_BOXES;
+}
+function markFields(t, d){
+  const boxes = fieldBoxes(), L = t.limits || {};
+  for (const f in boxes){
+    const used = t.fields.includes(f);
+    boxes[f].forEach(b => { b.classList.toggle('na', !used); b.title = used ? '' : `${t.name} doesn't show this`; });
+    const tag = document.querySelector(`.natag[data-f="${f}"]`);
+    let txt = '', over = false;
+    if (!used) txt = `not in ${t.name}`;
+    else if (f === 'lineup' && L.lineup){ txt = `${d.lineup.length} / ${L.lineup} rows`; over = d.lineup.length > L.lineup; }
+    else if (L[f]){ const n = (d[f] || '').length; txt = `${n} / ${L[f]}`; over = n > L[f]; }
+    tag.textContent = txt; tag.classList.toggle('over', over);
+  }
+  const pt = document.getElementById('photoTag');
+  pt.textContent = t.photo ? '' : t.photoOptional ? `optional in ${t.name}` : `not in ${t.name}`;
+  document.getElementById('photoHead').nextElementSibling && ['photo','magic','clearPhoto','nextPh'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.closest('.row, input') && el.classList.toggle('na', !t.photo && !t.photoOptional);
+  });
+}
 function renderUI(t, s, scheme, d){
+  markFields(t, d);
   const avail = T.filter(x => check(x, d).ok);
   const i = avail.indexOf(t);
   document.getElementById('tname').textContent = `${t.name}  ${i >= 0 ? (i+1) + ' / ' + avail.length : '(not a fit)'}`;
@@ -1227,30 +1272,46 @@ const BANK = {
     ['Julián Torres','Fotografía'],['Sofía Blanco','Cerámica'],['Mateo Ríos','Vermut'],['Valentina Gil','Postres'],
     ['Lucas Vera','Parrilla'],['Martina Sanz','Helados'],['Bruno Castro','Coctelería']]
 };
+// optimum text: the longest natural phrase that sits comfortably inside each layout's limit
+const OPT_TEXT = {
+  title:['Brunch en Cora'],
+  subtitle:['x Martín Boffa & Josefina Wenner', 'x Boffa & Wenner'],
+  smallprint:['Vino y champagne por copa'],
+  body:['Langostinos con palmitos y salsa golf / Gilda de calamar con alcaparras y tartara / Tartar de lomo con papas acanaladas / Empanadas de jamón, cuartirolo y ananá / Quesos y dulces.',
+        'Langostinos con palmitos y salsa golf / Gilda de calamar con alcaparras y tartara / Tartar de lomo con papas acanaladas / Quesos y dulces.',
+        'Langostinos con palmitos y salsa golf / Tartar de lomo con papas acanaladas / Quesos y dulces.',
+        'Langostinos, tartar de lomo, quesos y dulces.']
+};
+function optFor(f, limit){ const opts = OPT_TEXT[f]; if (!opts) return null; return (limit ? opts.find(o => o.length <= limit) : opts[0]) || opts[opts.length - 1]; }
 const MIN_TEXT = {title:'Brunch en Cora', lineup:[['Martín Boffa','']]};
 function cut(text, n){ if (!n || text.length <= n) return text; const t = text.slice(0, n + 1); const i = t.lastIndexOf(' '); return (i > 0 ? t.slice(0, i) : text.slice(0, n)).replace(/[\s,/.;:–-]+$/, ''); }
 let backup = null;
 function applyExample(kind){
   const t = tplById(state.tpl), L = t.limits || {};
   if (!backup) backup = {data:{...state.data}, dh:{...state.dh}};
-  const want = kind === 'max' ? t.fields : t.min;
+  const want = kind === 'min' ? t.min : t.fields;
   const data = {};
   for (const f of FIELDS){
     if (f === 'date' || f === 'time') continue;
     if (!want.includes(f)){ data[f] = ''; continue; }
     if (f === 'lineup'){
-      const rows = kind === 'max' ? BANK.lineup.slice(0, L.lineup || 4) : MIN_TEXT.lineup;
+      const rows = kind === 'max' ? BANK.lineup.slice(0, L.lineup || 4) : kind === 'opt' ? BANK.lineup.slice(0, Math.min(2, L.lineup || 2)) : MIN_TEXT.lineup;
       data.lineup = rows.map(r => r[0] + ' | ' + r[1]).join('\n');
-    } else data[f] = kind === 'max' ? cut(BANK[f], L[f]) : (MIN_TEXT[f] || BANK[f]);
+    } else if (kind === 'opt') data[f] = optFor(f, L[f]) ?? cut(BANK[f], L[f] ? Math.round(L[f]*0.6) : 0);
+    else data[f] = kind === 'max' ? cut(BANK[f], L[f]) : (MIN_TEXT[f] || BANK[f]);
   }
   state.data = {...state.data, ...data};
-  state.dh = kind === 'max'
+  state.dh = kind === 'opt'
+    ? {...state.dh, from:want.includes('date') ? '2026-11-23' : '', to:'', fmt:'weekday', year:false, h1:want.includes('time') ? '12' : '', m1:'00', h2:'', tfmt:'hs'}
+    : kind === 'max'
     ? {...state.dh, from:want.includes('date') ? '2026-11-29' : '', to:'2026-12-06', fmt:'short', year:true,
        h1:want.includes('time') ? '12' : '', m1:'30', h2:'17', m2:'30', tfmt:'hs'}
     : {...state.dh, from:want.includes('date') ? '2026-11-23' : '', to:'', fmt:'long', year:false, h1:'', h2:''};
   syncForm();
   document.getElementById('exRestore').style.display = '';
-  document.getElementById('exNote').textContent = kind === 'max'
+  document.getElementById('exNote').textContent = kind === 'opt'
+    ? `Every field ${t.name} can show, at the length it looks best.`
+    : kind === 'max'
     ? `Every field ${t.name} can show, filled to its limit.`
     : `The least ${t.name} needs to work: ${t.min.map(f => LABELS[f]).join(' and ')}.`;
   save(); render();
@@ -1261,6 +1322,7 @@ function syncForm(){
   drawRows();
   syncFmtOptions();
 }
+document.getElementById('exOpt').onclick = () => applyExample('opt');
 document.getElementById('exMax').onclick = () => applyExample('max');
 document.getElementById('exMin').onclick = () => applyExample('min');
 document.getElementById('exRestore').onclick = () => {
@@ -1339,7 +1401,13 @@ state.dh = {...SAMPLE_DH, ...(state.dh || {})};
 ['m1','m2'].forEach(k => { const el = document.getElementById('dh_' + k);
   for (let m = 0; m < 60; m += 5) el.add(new Option(pad2(m), pad2(m))); });
 // a date range only allows the short formats C and D
+function fmtLabels(){
+  const a = pd(state.dh.from) || pd(ISO(new Date()));
+  const names = {long:'A', weekday:'B', short:'C', num:'D'};
+  [...document.getElementById('dh_fmt').options].forEach(o => { o.textContent = names[o.value] + ': ' + fmtDate(a, null, o.value, false); });
+}
 function syncFmtOptions(){
+  fmtLabels();
   const range = !!(state.dh.from && state.dh.to && state.dh.to !== state.dh.from);
   const sel = document.getElementById('dh_fmt');
   [...sel.options].forEach(o => { const off = range && (o.value === 'long' || o.value === 'weekday'); o.disabled = off; o.hidden = off; });
