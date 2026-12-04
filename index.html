@@ -115,6 +115,7 @@
     <input type="file" id="photo" accept="image/*">
     <div class="row" style="margin-top:8px"><button id="magic">Magic fit</button><button id="clearPhoto">Remove photo</button></div>
     <div id="photoName"></div>
+    <div class="row" style="margin-top:6px"><button id="nextPh" style="display:none">Next placeholder photo</button></div>
     <p class="hint">Drag the photo on the poster to move it, scroll or pinch to zoom.</p>
 
     <h2>Logo</h2>
@@ -309,10 +310,19 @@ const lines = s => (s || '').split(/\n|,\s*/).map(x => x.trim()).filter(Boolean)
 /* ---------- photo ---------- */
 let photo = null, isPlaceholder = false, placeholderImg = null;
 // placeholder.jpg in the repo stands in until a photo is uploaded
-(() => { const ph = new Image(); ph.onload = () => { placeholderImg = ph; if (!photo){ photo = ph; isPlaceholder = true; detail = findDetail(ph); showPhotoName(); render(); } }; ph.src = 'placeholder.jpg'; })();
+const PLACEHOLDERS = ['placeholder.jpg', 'placeholder-2.jpg', 'placeholder-3.jpg'];
+let phIndex = 0;
+function loadPlaceholder(i){
+  phIndex = (i + PLACEHOLDERS.length) % PLACEHOLDERS.length;
+  const ph = new Image();
+  ph.onload = () => { placeholderImg = ph; if (!photo || isPlaceholder){ photo = ph; isPlaceholder = true; detail = findDetail(ph); showPhotoName(); render(); } };
+  ph.src = PLACEHOLDERS[phIndex];
+}
+loadPlaceholder(0);
 function showPhotoName(){
   const m = document.getElementById('photoName');
-  if (isPlaceholder && photo){ m.classList.remove('bad'); m.textContent = 'Placeholder photo. Upload your own to replace it.'; }
+  if (isPlaceholder && photo){ m.classList.remove('bad'); m.textContent = `Placeholder photo ${phIndex + 1} of ${PLACEHOLDERS.length}. Upload your own to replace it.`; }
+  document.getElementById('nextPh').style.display = isPlaceholder ? '' : 'none';
 }
 
 /* film looks, made once per photo and cached */
@@ -1265,7 +1275,7 @@ document.getElementById('photo').addEventListener('change', e => {
       msg.textContent = `Rejected: ${size} is too small. This layout needs at least ${Math.ceil(fr.w)}×${Math.ceil(fr.h)} px, or ${Math.ceil(fr.w)} px wide or ${Math.ceil(fr.h)} px tall for Magic fit.`;
       msg.classList.add('bad'); e.target.value = ''; return;
     }
-    photo = img; isPlaceholder = false; detail = findDetail(img);
+    photo = img; isPlaceholder = false; detail = findDetail(img); document.getElementById('nextPh').style.display = 'none';
     if (fills){ msg.classList.remove('bad'); msg.textContent = `${f.name} · ${size}`; }
     else {
       if (t.photo) state.settings[t.id] = {...(state.settings[t.id] || {}), magic:true};
@@ -1278,6 +1288,7 @@ document.getElementById('photo').addEventListener('change', e => {
   img.src = URL.createObjectURL(f);
 });
 document.getElementById('clearPhoto').onclick = () => { photo = placeholderImg; isPlaceholder = !!placeholderImg; if (photo) detail = findDetail(photo); document.getElementById('photo').value = ''; const m = document.getElementById('photoName'); m.textContent = ''; m.classList.remove('bad'); showPhotoName(); render(); };
+document.getElementById('nextPh').onclick = () => loadPlaceholder(phIndex + 1);
 document.getElementById('magic').onclick = () => { const t = tplById(state.tpl); setS('magic', !settingsFor(t).magic); };
 
 // most detailed area of the photo: highest edge energy in a sliding window
